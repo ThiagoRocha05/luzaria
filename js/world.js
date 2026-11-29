@@ -188,6 +188,7 @@
       return Promise.resolve().then(() => fn(API, this)).catch(e => console.error(e)).finally(() => { this.busy = false; });
     },
     update() {
+      if (!this.scr) return;
       const P = Game.p; P.playTime += 1 / 60;
       Gfx.Particles.update();
       this.updateAmbient();
@@ -567,6 +568,7 @@
     // ---- Desenho ----
     render(ctx) {
       ctx.fillStyle = '#141018'; ctx.fillRect(0, 0, W, H);
+      if (!this.scr) return;
       if (this.transition) {
         const tr = this.transition, k = Ease.inOut(Math.min(1, tr.t));
         const ox = -tr.dx * k * W, oy = -tr.dy * k * (ROWS * TS);

@@ -329,7 +329,7 @@
 
     // ---------------- Ponta da Maré (momento uau) ----------------
     'costa:2,1': {
-      name: 'Ponta da Maré', seed: 99, roofs: [355],
+      name: 'Ponta da Maré', seed: 99,
       map: [
         'TTTT::TTTTTT~~~~~~~~~~~~',
         'T..S::....~~~~~~~~~~~~~~',

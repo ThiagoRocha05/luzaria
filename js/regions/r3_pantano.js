@@ -89,6 +89,7 @@
   // ---------- Cena uau: o pântano acende ----------
   async function lightVillage(G) {
     const P = G.p;
+    if (P.flags.lanternas_cena) return; G.set('lanternas_cena');
     const sapoTraz = P.flags.lant2 === 'sapo';
     await G.say(sabia.name, 'Três lanternas! Vamos pendurar nos postes da praça.', sabia);
     for (const id of ['poste1', 'poste2', 'poste3']) {
@@ -160,7 +161,7 @@
   }, {
     // ---------------- Margem Enevoada (entrada) ----------------
     'pantano:0,0': {
-      name: 'Margem Enevoada', seed: 61,
+      name: 'Margem Enevoada', seed: 61, exits: { w: 'floresta:3,-1' },
       map: [
         'TTTTTTTTTTT,,TTTTTTTTTTT',
         'T..""......,,..~~~~~~~~T',
