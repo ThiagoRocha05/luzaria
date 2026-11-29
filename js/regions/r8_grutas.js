@@ -78,7 +78,7 @@
     aranha_cristal: { name: 'Aranha de Cristal', elem: 'agua', lvl: 38, hp: 1.0, atk: 1.05, def: 1.0, agi: 10, ai: ['poison'], region: 8 },
     vagalume_azul: { name: 'Vagalume Azul', elem: 'fogo', lvl: 38, hp: 0.9, atk: 1.0, def: 0.9, agi: 13, ai: ['evasive'], region: 8 },
     golenzinho: { name: 'Golenzinho', elem: 'agua', lvl: 40, hp: 1.3, atk: 1.15, def: 1.25, agi: 3, ai: ['charge'], region: 8 },
-    golem_cristal: { name: 'Golem de Cristal', elem: 'fogo', lvl: 43, hp: 3.3, atk: 1.05, def: 1.1, agi: 6, ai: ['boss_golem'], boss: true, region: 8 },
+    golem_cristal: { name: 'Golem de Cristal', elem: 'fogo', lvl: 43, hp: 3.1, atk: 1.05, def: 1.1, agi: 6, ai: ['boss_golem'], boss: true, region: 8 },
   });
 
   // Golem de Cristal: a cada turno troca de cor (fogo, água ou planta).
@@ -488,7 +488,7 @@
         '########################',
         '########################',
         '##########D#######~~~###',
-        '#T.......,,,......~~~..#',
+        '#T......S,,,......~~~..#',
         '#........,,,...S..~~~..#',
         '..................~~~...',
         ',,,,,,,,,,,,,,,,,,~~~,,,',
@@ -500,7 +500,7 @@
         '########################',
       ],
       exits: { e: 'ceu:0,0' },
-      at: { '15,4': { text: 'Rio Sem Fundo. Dizem que oito luzes fazem uma ponte.' } },
+      at: { '15,4': { text: 'Rio Sem Fundo. Dizem que oito luzes fazem uma ponte.' }, '8,3': { text: 'Mina das Mil Cores. Lá no fundo mora um cristal que bate como coração.' } },
       warps: [{ x: 10, y: 2, to: 'mina:0,0', tx: 11, ty: 11, dir: 'up' }],
       enemies: [{ type: 'golenzinho', x: 5, y: 10, lvl: 41 }, { type: 'vagalume_azul', x: 14, y: 9, lvl: 40 }],
       npcs: [
@@ -515,6 +515,12 @@
         G.set('salao_visto');
         await G.pipoca('Um rio sem fundo! Nem pulando a gente passa.');
         await G.pipoca('Aquela porta no norte deve ser a mina.');
+      },
+      // a ponte de madeira ganha brilho de arco-íris (o motor não tem tile de arco-íris)
+      onUpdate: (G, w) => {
+        if (!G.p.flags.arco_iris || Math.random() > 0.5) return;
+        const k = Math.floor(Math.random() * ARCO.length);
+        Gfx.Particles.add({ x: 18 * 16 + Math.random() * 48, y: 6 * 16 + 2 + k * 2, vy: -0.15 - Math.random() * 0.2, life: 30, size: 2, color: ARCO[k] });
       },
       hint: 'A mina fica na porta ao norte. O rio fica pra depois.',
     },
@@ -591,7 +597,7 @@
         '..................I....#',
         ',,,,,,I................#',
         '.......................#',
-        '#............b.........#',
+        '#.S..........b.........#',
         '#............I.........#',
         '#....._.....L....._....#',
         '#T..........._........T#',
@@ -599,6 +605,7 @@
       ],
       at: {
         '13,1': { loot: () => Data.makeEquip('escudo', 'sol', { rarity: 3, elem: 'planta', perk: 'thorns', name: 'Escudo Prisma' }) },
+        '2,8': { text: 'Três pedras, três placas. Derreta o gelo e empurre reto. Alavanca: recomeçar.' },
         '6,10': { blockOnly: true }, '18,10': { blockOnly: true }, '13,11': { blockOnly: true },
       },
       enemies: [{ type: 'toupeira_cristal', x: 20, y: 8, lvl: 41 }, { type: 'golenzinho', x: 3, y: 9, lvl: 42 }],
