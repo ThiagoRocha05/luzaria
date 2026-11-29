@@ -191,6 +191,8 @@
     },
     autoPick() {
       const P = Game.p, h = this.hero, st = this.st;
+      const btns = this.menuButtons();
+      if (btns.includes('conversar')) return { kind: (this.talkCount || 0) >= 2 ? 'hug' : 'talk' };
       const targets = this.alive();
       const real = targets.filter(e => !e.decoy);
       let target = real.find(e => e.shiny) || real.slice().sort((a, b) => a.hp - b.hp)[0] || targets[0];
@@ -258,6 +260,7 @@
         if (ok) { Audio.sfx('back'); await this.say('Você fugiu!'); await this.finish('flee'); }
         else await this.say('Não conseguiu fugir!');
       } else if (act.kind === 'talk' || act.kind === 'hug') {
+        if (act.kind === 'talk') this.talkCount = (this.talkCount || 0) + 1;
         if (this.opts.special) await this.opts.special(this, act);
       }
     },
