@@ -107,8 +107,8 @@
               ctx.drawImage(Hero.mapSprite(d.look, d.equip, 'down', 0), r.x + 8, r.y + 10, 32, 48);
               Font.draw(ctx, d.name, r.x + 48, r.y + 10, UI.TEXT, UI.TEXT_SH);
               Font.draw(ctx, `Nível ${d.level}`, r.x + 48, r.y + 24, '#6a6080');
-              const pedras = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6'].filter(f => d.flags[f]).length;
-              Font.draw(ctx, `Pedras: ${pedras}/6`, r.x + 48, r.y + 37, '#c8902a');
+              const pedras = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'].filter(f => d.flags[f]).length;
+              Font.draw(ctx, `Pedras: ${pedras}/8`, r.x + 48, r.y + 37, '#c8902a');
               const reg = SCREENS[d.screen] && REGIONS[SCREENS[d.screen].region];
               Font.draw(ctx, reg ? reg.name : '', r.x + 48, r.y + 50, '#8a8098');
               Gfx.button(ctx, { x: r.x + r.w - 26, y: r.y + 4, w: 22, h: 16, h1: 355 }); Font.drawCentered(ctx, 'X', r.x + r.w - 15, r.y + 6, '#fff');

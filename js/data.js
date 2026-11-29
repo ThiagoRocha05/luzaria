@@ -23,6 +23,11 @@
     giro: { name: 'Giro Duplo', cost: 2, power: 10, hits: 2, lvl: 8, desc: 'Dois golpes giratórios.' },
     coragem: { name: 'Coragem', cost: 2, buff: 'atk', lvl: 10, desc: 'Força +30% por 3 turnos.' },
     raio_sol: { name: 'Raio de Sol', cost: 3, power: 30, elem: 'sol', lvl: 99, desc: 'A luz das Pedras do Sol.' },
+    redemoinho: { name: 'Redemoinho', cost: 2, power: 22, elem: 'agua', lvl: 14, desc: 'Um redemoinho de água.' },
+    floresta: { name: 'Raízes', cost: 2, power: 22, elem: 'planta', lvl: 16, desc: 'Raízes saem do chão.' },
+    fogueira: { name: 'Fogaréu', cost: 2, power: 22, elem: 'fogo', lvl: 18, desc: 'Uma onda de fogo.' },
+    cura_forte: { name: 'Cura Grande', cost: 3, heal: 0.7, lvl: 22, desc: 'Recupera muita vida.' },
+    estrelas: { name: 'Chuva de Estrelas', cost: 4, power: 26, hits: 3, lvl: 30, desc: 'Três estrelas caem do céu.' },
   };
 
   // Consumíveis e itens-chave
@@ -109,13 +114,13 @@
     return it.atk * 1.2 + it.def * 1.0 + it.agi * 0.6 + it.hp * 0.3 + (it.elem ? 2 : 0) + (it.perk ? 3 : 0);
   }
   // sorteio de tesouro por nível de região
-  const REGION_MATS = { 1: ['couro', 'couro', 'bronze'], 2: ['bronze', 'bronze', 'prata'], 3: ['prata', 'prata', 'bronze', 'ouro'], 4: ['prata', 'ouro'], 5: ['ouro', 'cristal'], 6: ['cristal', 'sol'] };
+  const REGION_MATS = { 1: ['couro', 'couro', 'bronze'], 2: ['bronze', 'bronze', 'prata'], 3: ['bronze', 'prata'], 4: ['prata', 'prata', 'ouro'], 5: ['prata', 'ouro'], 6: ['ouro', 'ouro', 'cristal'], 7: ['ouro', 'cristal'], 8: ['cristal', 'cristal', 'sol'], 9: ['cristal', 'sol'], 10: ['sol'] };
   function rollRarity(luck = 0) {
     const r = Math.random() - luck;
     return r < 0.03 ? 4 : r < 0.13 ? 3 : r < 0.4 ? 2 : 1;
   }
   function rollEquip(region, luck = 0) {
-    const mats = REGION_MATS[Math.min(6, Math.max(1, region))];
+    const mats = REGION_MATS[Math.min(10, Math.max(1, region))];
     const mat = mats[(Math.random() * mats.length) | 0];
     const slots = ['arma', 'arma', 'elmo', 'peitoral', 'braceletes', 'botas', 'escudo'];
     const slot = slots[(Math.random() * slots.length) | 0];

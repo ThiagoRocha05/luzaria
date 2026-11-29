@@ -11,11 +11,17 @@
     casa: { g: ['#6a4428', '#8a5a34', '#a8703e', '#c08a52'], p: ['#7a3a3a', '#a84a4a', '#c86a5a', '#e8907a'], acc: ['#f2d14a', '#e86a8a', '#ffffff', '#5ac8d8'], tree: 'round', cliff: ['#c8b090', '#e0cca8', '#f0e4c8', '#7a6448'], water: ['#1e3a7a', '#2a62b8', '#4a9ae0', '#9ad8ff'], sky: ['#000', '#000'], amb: null },
     caverna: { g: ['#3a3450', '#4a4466', '#5a5478', '#6a6488'], p: ['#4a4060', '#5a5074', '#6a6088', '#7a709a'], acc: ['#8ae8ff', '#ff9ac8', '#ffe04a', '#ffffff'], tree: 'crystal', cliff: ['#2a2440', '#3e3658', '#5a5078', '#18142a'], water: ['#1a2a5a', '#2a4a8a', '#4a7ac0', '#8ac0f0'], sky: ['#000', '#000'], amb: 'sparkle' },
   };
+  BIOMES.pantano = { g: ['#2a3a2a', '#3e5a36', '#5a7a44', '#8aa860'], p: ['#4a3a2a', '#6a5236', '#8a6e48', '#a88a5e'], acc: ['#e6f27a', '#8ae8c8', '#c87ad0', '#ffffff'], tree: 'big', cliff: ['#3a3a30', '#545444', '#6e6e58', '#22221a'], water: ['#1e3a2a', '#2e5a3a', '#4a7a4a', '#8ab880'], sky: ['#3a4a5a', '#a8c0a0'], amb: 'firefly' };
+  BIOMES.vulcao = { g: ['#2a1420', '#4a2030', '#6a3034', '#8a4a40'], p: ['#3a2a2a', '#5a4040', '#7a5a50', '#9a7868'], acc: ['#ff9a2a', '#ffe060', '#e84a1a', '#ffffff'], tree: 'crystal', cliff: ['#3a1e24', '#5a2e30', '#7a4440', '#1a0c10'], water: ['#a8200a', '#e84a1a', '#ff9a2a', '#ffe060'], sky: ['#3a1828', '#c84a30'], amb: 'ember' };
+  BIOMES.grutas = Object.assign({}, BIOMES.caverna, { acc: ['#8ae8ff', '#ff9ac8', '#c8a0ff', '#ffffff'], tree: 'crystal', amb: 'sparkle' });
+  BIOMES.masmorra_costa = Object.assign({}, BIOMES.caverna, { g: ['#3a4a5a', '#4a5e70', '#5a7086', '#6e869a'], cliff: ['#2a3444', '#3e4a5e', '#56667a', '#1a202a'], water: BIOMES.costa.water });
+  BIOMES.masmorra_pantano = Object.assign({}, BIOMES.caverna, { g: ['#2a3a30', '#384a3c', '#465a48', '#566a56'], cliff: ['#222a22', '#343e32', '#4a5444', '#121812'], water: BIOMES.pantano.water });
+  BIOMES.masmorra_vulcao = Object.assign({}, BIOMES.caverna, { g: ['#3a2026', '#4a2a30', '#5a343a', '#6a4046'], cliff: ['#2a1418', '#3e2024', '#5a3034', '#160a0c'], water: BIOMES.vulcao.water });
   // variantes de masmorra herdam cores do bioma da região
   BIOMES.masmorra_vale = Object.assign({}, BIOMES.caverna, { g: ['#4a5a3a', '#5a6a46', '#6a7a54', '#7a8a62'], cliff: ['#3a3a2a', '#5a5a40', '#7a7a58', '#22221a'] });
   BIOMES.masmorra_floresta = Object.assign({}, BIOMES.caverna, { g: ['#2a3a2a', '#3a4a36', '#4a5a42', '#5a6a50'], cliff: ['#2a2a22', '#44443a', '#5e5e50', '#18180f'], acc: ['#e6f27a', '#c84a5a', '#ffffff', '#8ac8f0'] });
 
-  const SOLID = new Set(['#', 'T', '~', 'o', 'h', 'x', 'H', 'W', '%', 'Y', 'c', 'g']);
+  const SOLID = new Set(['#', 'T', '~', 'o', 'h', 'x', 'H', 'W', '%', 'Y', 'c', 'g', 'k', 'w']);
   const isWaterLike = ch => ch === '~';
 
   function hsh(x, y, s) { return hash(x, y, s); }
@@ -277,6 +283,12 @@
         case '%': drawBush(ctx, B, x, y); break;
         case 'g': drawGap(ctx, B, x, y, nb); break;
         case 'i': drawIceFloor(ctx, B, x, y, tx, ty); break;
+        case 'w': { // gelo fino sobre água
+          px(ctx, '#5a9ad8', x, y, TS, TS); px(ctx, '#b8e4f8', x + 1, y + 1, TS - 2, TS - 2); px(ctx, '#e4f8ff', x + 2, y + 2, 5, 1);
+          px(ctx, '#7ab8e0', x + 4, y + 6, 6, 1); px(ctx, '#7ab8e0', x + 9, y + 7, 1, 4); px(ctx, '#7ab8e0', x + 3, y + 11, 4, 1); break; }
+        case 'k': { // parede rachada (quebrar)
+          drawCliff(ctx, B, x, y, tx, ty, nb, seed);
+          const c = B.cliff; px(ctx, c[3], x + 7, y + 3, 1, 4); px(ctx, c[3], x + 6, y + 6, 1, 3); px(ctx, c[3], x + 8, y + 7, 2, 1); px(ctx, c[3], x + 9, y + 8, 1, 4); px(ctx, c[3], x + 4, y + 9, 2, 1); px(ctx, '#8ae8ff', x + 7, y + 7, 1, 1); break; }
         case 'f': live.push({ k: 'flower', tx, ty }); break;
         case '"': live.push({ k: 'grass', tx, ty }); break;
         case 'c': px(ctx, B.water[1], x, y, TS, TS); live.push({ k: 'void', tx, ty }); break;

@@ -747,5 +747,6 @@
     mistCache[k] = c; return c;
   }
 
+  Battle.placeholderSmall = type => { const k = 'phs' + type; if (mistCache[k]) return mistCache[k]; const c = Gfx.renderFigure([{ t: 'e', x: 8, y: 9, rx: 7, ry: 6, ramp: R(hash(type.length, 3) * 360, 60, 55) }], 16, 16, { outline: '#241a30' }); mistCache[k] = c; return c; };
   window.Battle = Battle;
 })();

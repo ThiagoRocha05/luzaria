@@ -64,8 +64,8 @@
         yy += 4; Font.draw(ctx, 'Habilidades:', sx, yy, T(), TS2()); yy += 14;
         const ab = Object.keys(P.abilities).map(a => ABIL[a] || a);
         Font.draw(ctx, ab.length ? ab.join(', ') : 'nenhuma ainda', sx, yy, '#6a6080');
-        yy += 14; const pedras = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6'].filter(f => P.flags[f]).length;
-        Font.draw(ctx, `Pedras do Sol: ${pedras}/6`, sx, yy, '#c8902a');
+        yy += 14; const pedras = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'].filter(f => P.flags[f]).length;
+        Font.draw(ctx, `Pedras do Sol: ${pedras}/8`, sx, yy, '#c8902a');
         const reg = World.scr && REGIONS[World.scr.region];
         const obj = reg && reg.objective ? reg.objective(P) : null;
         if (obj) { yy += 18; Font.draw(ctx, 'Objetivo:', sx, yy, T(), TS2()); Font.wrap(obj, w - 104).slice(0, 3).forEach((l, i) => Font.draw(ctx, l, sx, yy + 13 + i * 12, '#3a7a3a')); }

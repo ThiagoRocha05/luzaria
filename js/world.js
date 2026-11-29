@@ -37,7 +37,7 @@
     gainXP(n) {
       const P = this.p, st = this.stats(); if (st.perks.xp) n = Math.round(n * 1.2);
       P.xp += n; const ups = [];
-      while (P.xp >= Data.xpToNext(P.level) && P.level < 30) {
+      while (P.xp >= Data.xpToNext(P.level) && P.level < 50) {
         P.xp -= Data.xpToNext(P.level); P.level++;
         const learned = [];
         for (const id in Data.SKILLS) if (Data.SKILLS[id].lvl === P.level && !P.skills.includes(id)) { P.skills.push(id); learned.push(id); if (P.skillSlots.length < 4) P.skillSlots.push(id); }
@@ -112,6 +112,9 @@
           case 'K': { const flag = extra.flag || `door:${scr.id}:${key}`; if (!P.flags[flag]) mk({ kind: 'lockdoor', solid: true, flag, big: !!extra.big }); else this.map[y][x] = ','; break; }
           case 'R': mk({ kind: 'torch', solid: true, lit: !!extra.lit }); break;
           case 'u': mk({ kind: 'sunflower', solid: false, pressed: false }); break;
+          case 'M': mk({ kind: 'mirror', solid: true, orient: extra.orient || '/' }); break;
+          case 'Z': mk({ kind: 'emitter', solid: true, dir: extra.dir || 'right' }); break;
+          case '*': mk({ kind: 'crystal', solid: true, lit: false }); break;
           case '$': { const flag = extra.flag || `pick:${scr.id}:${key}`; if (!P.flags[flag]) mk({ kind: 'pickup', solid: false, item: extra.item || 'cristal', flag }); else this.map[y][x] = '.'; break; }
         }
       }
@@ -124,13 +127,55 @@
       });
       (scr.deco || []).forEach(d => ents.push(Object.assign({ kind: 'deco', solid: d.solid !== false, px: d.x * TS, py: d.y * TS }, d)));
       this.ents = ents; this.pressOrder = [];
+      this.computeBeam();
+    },
+    // raios de sol refletidos por espelhos até cristais
+    computeBeam() {
+      this.beams = [];
+      const crystals = this.ents.filter(e => e.kind === 'crystal');
+      const before = crystals.map(c => c.lit);
+      crystals.forEach(c => { c.lit = false; });
+      const D = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
+      for (const em of this.ents.filter(e => e.kind === 'emitter')) {
+        let x = em.x, y = em.y, d = em.dir, seg = [[x, y]], steps = 0;
+        while (steps++ < 80) {
+          x += D[d][0]; y += D[d][1];
+          const ch = this.tileAt(x, y);
+          if (ch === null) { seg.push([x, y]); break; }
+          const e = this.entAt(x, y, o => !o.dead && o.solid);
+          if (e && e.kind === 'mirror') {
+            seg.push([x, y]);
+            const o = e.orient;
+            d = o === '/' ? { right: 'up', up: 'right', left: 'down', down: 'left' }[d] : { right: 'down', down: 'right', left: 'up', up: 'left' }[d];
+            continue;
+          }
+          if (e && e.kind === 'crystal') { e.lit = true; seg.push([x, y]); break; }
+          if (e || (Tiles.SOLID.has(ch) && ch !== '~' && ch !== 'g' && ch !== 'h' && ch !== 'w')) { seg.push([x - D[d][0] * 0.5, y - D[d][1] * 0.5]); break; }
+        }
+        this.beams.push(seg);
+      }
+      if (crystals.some((c, i) => c.lit && !before[i])) { Audio.sfx('star'); this.checkPuzzle && this.scr && this.checkPuzzle(); }
+    },
+    drawBeams(ctx, ox, Y) {
+      if (!this.beams || !this.beams.length) return;
+      const t = Engine.t;
+      for (const seg of this.beams) {
+        for (const [w, c] of [[5, 'rgba(255,216,74,0.25)'], [3, 'rgba(255,230,120,0.6)'], [1, '#fffbe0']]) {
+          ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
+          seg.forEach(([x, y], i) => { const px = x * TS + 8 + ox, py = y * TS + 8 + Y; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+          ctx.stroke();
+        }
+        const [lx, ly] = seg[seg.length - 1];
+        if (Math.floor(t * 10) % 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(lx * TS + 7 + ox, ly * TS + 7 + Y, 2, 2); }
+      }
     },
     tileAt(x, y) { if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return null; return this.map[y][x]; },
     entAt(x, y, filter) { return this.ents.find(e => e.x === x && e.y === y && (!filter || filter(e))); },
     blocked(x, y, forEnemy) {
       const ch = this.tileAt(x, y);
       if (ch === null) return !forEnemy ? false : true;
-      if (Tiles.SOLID.has(ch)) return true;
+      if (ch === 'w' && !forEnemy && Game.p.abilities.patinar) { /* gelo fino com patins */ }
+      else if (Tiles.SOLID.has(ch)) return true;
       if (forEnemy && (ch === 'D' || ch === '^')) return true;
       if (this.entAt(x, y, e => e.solid && !e.dead)) return true;
       return false;
@@ -231,7 +276,7 @@
       P.x = pl.x; P.y = pl.y;
       this.trail.unshift({ x: pl.x, y: pl.y, dir: pl.dir }); this.trail.length = 6;
       const ch = this.tileAt(pl.x, pl.y);
-      if (ch === 'i') { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[pl.dir]; pl.slide = { dx: d[0], dy: d[1] }; }
+      if (ch === 'i' && !P.abilities.patinar) { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[pl.dir]; pl.slide = { dx: d[0], dy: d[1] }; }
       else pl.slide = null;
       // gatilhos
       const warp = (this.scr.warps || []).find(w => w.x === pl.x && w.y === pl.y);
@@ -267,7 +312,7 @@
         return false;
       }
       b.x = nx; b.y = ny; Audio.sfx('push');
-      Tween.to(b, { px: nx * TS, py: ny * TS }, 0.14, 'linear', () => { this.checkPlates(); });
+      Tween.to(b, { px: nx * TS, py: ny * TS }, 0.14, 'linear', () => { this.checkPlates(); this.computeBeam(); });
       return true;
     },
     checkPlates() {
@@ -303,6 +348,11 @@
         if (e.kind === 'sign') { this.run(async G => { await G.say(null, e.text, { color: '#a87a48' }); }); return; }
         if (e.kind === 'chest' && !e.open) { this.openChest(e); return; }
         if (e.kind === 'fountain') { this.run(async G => { await G.fountain(); }); return; }
+        if (e.kind === 'mirror') {
+          if (P.abilities.refletir) { e.orient = e.orient === '/' ? '\\' : '/'; Audio.sfx('block'); this.computeBeam(); }
+          else if (P.flags.pipoca) this.run(async G => { await G.pipoca('Um espelho antigo! Precisa de algo que reflete o sol.'); });
+          return;
+        }
         if (e.kind === 'lever') { e.on = !e.on; Audio.sfx('door'); this.checkPuzzle(); return; }
         if (e.kind === 'lockdoor') { this.run(async G => { await G.unlock(e); }); return; }
         if (e.kind === 'torch' && !e.lit) {
@@ -317,6 +367,12 @@
         }
       }
       const ch = this.tileAt(fx, fy);
+      if (ch === 'k') {
+        this.swing();
+        if (P.abilities.quebrar) { this.map[fy][fx] = '.'; Audio.sfx('crit'); Engine.shake = 5; Gfx.Particles.burst(fx * TS + 8, fy * TS + OY + 8, 22, { colors: ['#8ae8ff', '#c8a0ff', '#ffffff', '#5a5078'], speed: 2, g: 0.1, life: 35, size: 2 }); this.redrawTile(fx, fy); this.computeBeam(); }
+        else if (P.flags.pipoca && !this.hintShown['k' + this.scr.id]) { this.hintShown['k' + this.scr.id] = true; this.run(async G => { await G.pipoca('Essa parede está rachada! Algo bem forte quebraria.'); }); }
+        return;
+      }
       if (ch === 'x') {
         if (P.abilities.cortar) { this.swing(); this.map[fy][fx] = '.'; Audio.sfx('leaf'); Gfx.Particles.burst(fx * TS + 8, fy * TS + OY + 8, 16, { colors: ['#9a4aaa', '#c87ad0', '#6a2a7a'], speed: 1.6, g: 0.08, life: 30 }); this.redrawTile(fx, fy); }
         else { this.swing(); if (P.flags.pipoca && !this.hintShown['cut' + this.scr.id]) { this.hintShown['cut' + this.scr.id] = true; this.run(async G => { await G.pipoca('Espinhos roxos! A espada de madeira não corta isso.'); }); } }
@@ -482,6 +538,7 @@
         if (a.kind === 'snow') { a.y += 0.4; a.x += Math.sin(a.t / 30 + a.ph) * 0.3; }
         else if (a.kind === 'petal') { a.x += 0.5; a.y += Math.sin(a.t / 20 + a.ph) * 0.4 + 0.1; }
         else if (a.kind === 'sand') { a.x += 1.2; a.y += Math.sin(a.t / 10) * 0.2; }
+        else if (a.kind === 'ember') { a.y -= 0.5; a.x += Math.sin(a.t / 15 + a.ph) * 0.3; if (a.t === 1) a.y = H + 2; }
         else if (a.kind === 'bubble') { a.y -= 0.2; a.x += Math.sin(a.t / 25 + a.ph) * 0.2; }
         else { a.x += Math.sin(a.t / 40 + a.ph) * 0.25; a.y += Math.cos(a.t / 50 + a.ph) * 0.2; }
         if (a.t > a.life || a.y > H + 5 || a.x > W + 5) this.ambient.splice(i, 1);
@@ -498,6 +555,7 @@
           case 'firefly': { const on = Math.sin(a.t / 15 + a.ph) > 0; ctx.fillStyle = '#e6f27a'; ctx.fillRect(x, y, 1, 1); if (on) { ctx.globalAlpha *= 0.5; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); } break; }
           case 'sand': ctx.fillStyle = '#ffe8b0'; ctx.fillRect(x, y, 2, 1); break;
           case 'bubble': ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 1, 1); break;
+          case 'ember': { ctx.fillStyle = a.ph > 3 ? '#ff9a2a' : '#ffe060'; ctx.fillRect(x, y, 1, a.ph > 4 ? 2 : 1); break; }
           case 'sparkle': { const s = Math.sin(a.t / 12 + a.ph) > 0.6; ctx.fillStyle = '#fff6c0'; ctx.fillRect(x, y, 1, 1); if (s) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); } break; }
         }
       }
@@ -512,6 +570,7 @@
         this.drawScreen(ctx, tr.old.baked, tr.old.scr, tr.old.ents, ox, oy, false);
         this.drawScreen(ctx, this.baked, this.scr, this.ents, ox + tr.dx * W, oy + tr.dy * ROWS * TS, true);
       } else this.drawScreen(ctx, this.baked, this.scr, this.ents, 0, 0, true);
+      this.drawColorLoss(ctx);
       this.drawAmbient(ctx);
       Gfx.Particles.draw(ctx);
       this.drawHUD(ctx);
@@ -540,14 +599,23 @@
       // grama alta sobre os pés de quem está nela
       const inGrass = list.filter(e => (e.kind === 'player' || e.kind === 'enemy' || e.kind === 'pipoca') && scr.map[Math.round(e.py / TS)] && scr.map[Math.round(e.py / TS)][Math.round(e.px / TS)] === '"');
       if (inGrass.length) for (const e of inGrass) { const tx = Math.round(e.px / TS), ty = Math.round(e.py / TS); ctx.save(); ctx.beginPath(); ctx.rect(tx * TS + ox, ty * TS + Y + 9, TS, 7); ctx.clip(); Tiles.drawLive(ctx, { live: [{ k: 'grass', tx, ty }], base: baked.base, B: baked.B }, scr, Engine.t, ox, Y); ctx.restore(); }
+      if (isCur) this.drawBeams(ctx, ox, Y);
       ctx.drawImage(baked.over, ox, Y - 40);
       if (scr.dark && isCur) this.drawDark(ctx, ox, Y);
+    },
+    // Luzaria perde as cores: quanto menos Pedras do Sol, mais desbotado o mundo
+    drawColorLoss(ctx) {
+      const P = Game.p; if (P.flags.final_feliz) return;
+      const n = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'].filter(f => P.flags[f]).length;
+      const k = Math.max(0, 0.55 - n * 0.068);
+      if (k <= 0.01) return;
+      ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = k; ctx.fillStyle = '#808080'; ctx.fillRect(0, 8, W, H - 8); ctx.restore();
     },
     drawDark(ctx, ox, Y) {
       const c = this.darkCanvas || (this.darkCanvas = Gfx.makeCanvas(W, H)); const x = c.getContext('2d');
       x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(10,8,24,0.82)'; x.fillRect(0, 0, W, H);
       x.globalCompositeOperation = 'destination-out';
-      const lights = [{ x: this.player.px + 8, y: this.player.py + 4, r: 34 }];
+      const lights = [{ x: this.player.px + 8, y: this.player.py + 4, r: Game.p.abilities.luz ? 72 : 30 }];
       this.ents.forEach(e => { if (e.kind === 'torch' && e.lit) lights.push({ x: e.px + 8, y: e.py + 4, r: 44 }); });
       for (const l of lights) for (const [rr, a] of [[l.r, 0.35], [l.r * 0.75, 0.6], [l.r * 0.5, 1]]) { x.fillStyle = `rgba(0,0,0,${a})`; x.beginPath(); x.arc(l.x + ox, l.y + Y, rr, 0, Math.PI * 2); x.fill(); }
       ctx.drawImage(c, 0, 0);
@@ -598,7 +666,7 @@
         case 'enemy': {
           if (e.hidden) { if (Math.random() < 0.02) Gfx.Particles.burst(x + 8 - ox, y + 6 - Y + OY, 2, { color: '#78c24a', speed: 0.6, g: 0.05, life: 15 }); break; }
           shadow(12);
-          let spr = window.Creatures ? Creatures.map(e.type, Math.floor(e.anim * 4) % 2) : null;
+          let spr = window.Creatures && Creatures.defs[e.type] ? Creatures.map(e.type, Math.floor(e.anim * 4) % 2) : Battle.placeholderSmall(e.type);
           if (spr) {
             spr = Battle.mistify(spr, 'm' + e.type + Math.floor(e.anim * 4) % 2);
             if (e.dir === 'left') spr = flipC(spr);
@@ -621,6 +689,9 @@
         case 'torch': drawTorch(ctx, x, y, e.lit, Engine.t); break;
         case 'sunflower': drawSunflower(ctx, x, y, e.pressed, e.petal); break;
         case 'deco': drawDeco(ctx, x, y, e.type, Engine.t); break;
+        case 'mirror': drawMirror(ctx, x, y, e.orient); break;
+        case 'emitter': drawEmitter(ctx, x, y, e.dir, Engine.t); break;
+        case 'crystal': drawCrystal(ctx, x, y, e.lit, Engine.t); break;
         case 'pickup': { const ic = UI.itemIcon(e.item === 'cristal' ? 'cristal' : e.item === 'coracao' ? 'coracao' : e.item); const b = Math.round(Math.sin(Engine.t * 3) * 2); ctx.fillStyle = 'rgba(30,20,60,0.25)'; ctx.fillRect(x + 4, y + 13, 8, 2); ctx.drawImage(ic, x + 1, y - 2 + b); if (Engine.frame % 30 < 6) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 10, y - 1 + b, 1, 1); } break; }
       }
     },
@@ -715,6 +786,27 @@
   }
 
 
+  function drawMirror(ctx, x, y, o) {
+    ctx.fillStyle = 'rgba(30,20,60,0.3)'; ctx.fillRect(x + 2, y + 12, 12, 4);
+    ctx.fillStyle = '#5a3a1a'; ctx.fillRect(x + 6, y + 10, 4, 5); ctx.fillStyle = '#c8902a'; ctx.fillRect(x + 1, y + 1, 14, 11);
+    ctx.fillStyle = '#9ad8ff'; ctx.fillRect(x + 2, y + 2, 12, 9);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath();
+    if (o === '/') { ctx.moveTo(x + 3, y + 10); ctx.lineTo(x + 13, y + 3); } else { ctx.moveTo(x + 3, y + 3); ctx.lineTo(x + 13, y + 10); }
+    ctx.stroke();
+  }
+  function drawEmitter(ctx, x, y, dir, t) {
+    ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x + 2, y + 6, 12, 9); ctx.fillStyle = '#c8902a'; ctx.fillRect(x + 3, y + 7, 10, 7);
+    const r = 4 + (Math.floor(t * 4) % 2); ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(x + 8, y + 6, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 7, y + 5, 2, 2);
+  }
+  function drawCrystal(ctx, x, y, lit, t) {
+    ctx.fillStyle = 'rgba(30,20,60,0.3)'; ctx.fillRect(x + 3, y + 13, 10, 3);
+    const c = lit ? ['#fff6a0', '#ffd84a', '#c8902a'] : ['#b0c8e8', '#6a7ab0', '#3a4470'];
+    ctx.fillStyle = '#241a30'; ctx.beginPath(); ctx.moveTo(x + 8, y - 4); ctx.lineTo(x + 14, y + 6); ctx.lineTo(x + 8, y + 15); ctx.lineTo(x + 2, y + 6); ctx.fill();
+    ctx.fillStyle = c[1]; ctx.beginPath(); ctx.moveTo(x + 8, y - 2); ctx.lineTo(x + 12, y + 6); ctx.lineTo(x + 8, y + 13); ctx.lineTo(x + 4, y + 6); ctx.fill();
+    ctx.fillStyle = c[0]; ctx.fillRect(x + 6, y + 2, 2, 5); ctx.fillStyle = c[2]; ctx.fillRect(x + 9, y + 7, 2, 4);
+    if (lit && Math.floor(t * 6) % 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 12, y - 2, 1, 1); ctx.fillRect(x + 2, y + 2, 1, 1); }
+  }
   function drawDeco(ctx, x, y, type, t) {
     const f = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
     switch (type) {
