@@ -101,8 +101,8 @@
     const b = f === 1 ? 1 : 0, a = f === 2, up = f === 1 ? -2 : a ? -1 : 0;
     const s = [];
     // asas translúcidas atrás
-    s.push(E(9, 9 + up, 5, 8.5, c.wing, 0.5, { rot: -0.55, flat: true, light: 0.2 }), E(23, 8 + up, 5, 8.5, c.wing, 0.5, { rot: 0.55, flat: true, light: 0.2 }));
-    s.push(limb(9, 13 + up, 6, 4 + up, 0.8, null, 0.6, { solid: c.wing[3] }), limb(23, 13 + up, 26, 4 + up, 0.8, null, 0.6, { solid: c.wing[3] }));
+    s.push(E(25, 11 + up, 4.5, 9, c.wing, 0.5, { rot: 0.45, flat: true, light: 0.2 }), E(31, 14 + up, 4, 8, c.wing, 0.45, { rot: 0.95, flat: true, light: 0.1 }));
+    s.push(limb(23, 18, 27, 4 + up, 0.8, null, 0.6, { solid: c.wing[3] }), limb(26, 19, 36, 9 + up, 0.8, null, 0.55, { solid: c.wing[3] }));
     // abdômen luminoso
     s.push(E(29, 26 + b * 0.5, 8.5, 7, c.glow, 2, { rot: -0.45, light: a ? 0.35 : 0.2 }));
     s.push(SE(31, 24, 3, 2, c.glow[0], 2.2, { rot: -0.45 }));
@@ -135,7 +135,7 @@
       ...sparks([[15, 6 + b], [14, 15 - b]], c.glow[0]),
     ];
   }
-  const VBRAVO = { body: R(168, 45, 30), glow: R(68, 95, 62), wing: R(150, 55, 86), iris: '#9ac020', browCol: '#142a22', angry: true };
+  const VBRAVO = { body: R(162, 42, 38), glow: R(68, 95, 62), wing: R(150, 55, 86), iris: '#9ac020', browCol: '#142a22', angry: true };
   D.vagalume_bravo = {
     name: 'Vagalume Bravo', w: 40, h: 38,
     shapes: f => firefly(f, VBRAVO),
@@ -268,70 +268,72 @@
     name: 'Jacaré Bocejo', w: 88, h: 72, boss: true,
     shapes: f => {
       const g = R(108, 42, 38), gd = R(112, 40, 30), bel = R(52, 55, 78), pad = R(118, 58, 46), flw = R(330, 75, 78), cl = R(45, 40, 88);
-      const b = f === 1 ? 1 : 0, a = f === 2, yw = a ? 10 : 0, hy = b - yw;
+      const b = f === 1 ? 1 : 0, a = f === 2;
       const s = [];
       // rabo
-      s.push(E(76, 58, 10, 5.5, g, 0.5, { rot: -0.7 }), P([[79, 52], [87, 41], [85, 54]], g, 0.4));
-      [[72, 59], [77, 54], [82, 49]].forEach(([x, y]) => s.push(P([[x - 1.5, y], [x, y - 3.5], [x + 1.5, y]], gd, 0.6)));
+      s.push(E(78, 60, 9, 5, g, 0.5, { rot: -0.8 }), P([[81, 54], [87, 42], [86, 56]], g, 0.4));
+      [[76, 60], [80, 55], [84, 49]].forEach(([x, y]) => s.push(P([[x - 1.5, y], [x, y - 3.5], [x + 1.5, y]], gd, 0.6)));
       // pernas
-      s.push(E(17, 64, 9, 6, g, 1), E(71, 64, 9, 6, g, 1));
-      [[11, 69], [15, 70], [19, 70], [69, 70], [73, 70], [77, 69]].forEach(([x, y]) => s.push(SE(x, y, 1.3, 1, cl[1], 1.5)));
+      s.push(E(27, 64, 9, 6, g, 1), E(75, 64, 8, 6, g, 1));
+      [[21, 69], [25, 70], [29, 70], [73, 70], [77, 70], [81, 69]].forEach(([x, y]) => s.push(SE(x, y, 1.3, 1, cl[1], 1.5)));
       // corpo e barriga com escamas
-      s.push(E(44, 52 + b * 0.5, 32, 18 - b * 0.5, g, 2), E(44, 57, 20, 13, bel, 3, { flat: true }));
-      [50, 55, 60, 65].forEach(yy => { const dy = (yy - 57) / 13, hw = Math.floor(20 * Math.sqrt(1 - dy * dy)) - 1; s.push(SR(44 - hw, yy, hw * 2, 1, bel[3], 3.3)); });
-      s.push(SR(44, 46, 1, 22, bel[3], 3.2));
+      s.push(E(51, 52 + b * 0.5, 29, 18 - b * 0.5, g, 2), E(51, 57, 18, 12.5, bel, 3, { flat: true }));
+      [50, 55, 60, 65].forEach(yy => { const dy = (yy - 57) / 12.5, hw = Math.floor(18 * Math.sqrt(1 - dy * dy)) - 1; s.push(SR(51 - hw, yy, hw * 2, 1, bel[3], 3.3)); });
+      // costas com calombos
+      [[66, 36], [72, 40], [77, 46]].forEach(([x, y]) => s.push(P([[x - 2.5, y + 2], [x, y - 2], [x + 2.5, y + 2]], gd, 1.8)));
       // bracinhos
-      s.push(E(17, 54, 5, 8, g, 4, { rot: 0.35 }), E(71, 54, 5, 8, g, 4, { rot: -0.35 }));
-      s.push(E(19, 61, 5, 3.5, g, 4.2), E(69, 61, 5, 3.5, g, 4.2));
-      // queixo (mandíbula de baixo, fixa)
-      s.push(E(44, 42 + b, 25, 8, g, 5), E(44, 44 + b, 15, 4.5, bel, 5.5, { flat: true }));
+      s.push(E(27, 52, 5, 8, g, 4, { rot: 0.35 }), E(76, 53, 5, 8, g, 4, { rot: -0.35 }));
+      s.push(E(29, 59, 5, 3.5, g, 4.2), E(74, 60, 5, 3.5, g, 4.2));
+      // cabeça em 3/4, focinho comprido apontando para a heroína
+      const H = [52, 34 + b], ang = a ? 0.4 : 0, ca = Math.cos(ang), sa = Math.sin(ang);
+      const rot = ([x, y]) => [H[0] + (x - H[0]) * ca - (y - H[1]) * sa, H[1] + (x - H[0]) * sa + (y - H[1]) * ca];
+      const rp = pts => pts.map(([x, y]) => rot([x, y + b]));
+      const cy = (a ? -5 : 0) + b;
+      // mandíbula de baixo (fixa)
+      s.push(P(shift([[54, 34], [12, 34], [7, 36], [9, 40], [15, 42], [54, 43]], 0, b), g, 6.6));
+      s.push(SP(shift([[52, 40], [15, 39.5], [11, 40], [15, 42], [52, 42.5]], 0, b), bel[2], 6.7));
       if (a) {
-        // bocão aberto bocejando
-        s.push(E(44, 36 + b, 21, 9, null, 5.8, { solid: MOUTH }), E(44, 40 + b, 12, 4.5, TONGUE, 5.9, { flat: true }));
-        s.push(SE(44, 34 + b, 9, 3, '#4a1020', 5.85));
-        [24, 30, 58, 64].forEach(x => s.push(SP([[x - 1.5, 38 + b], [x + 1.5, 38 + b], [x, 35 + b]], WHITE, 6)));
-        [26, 33, 55, 62].forEach(x => s.push(SP([[x - 1.5, 28 + hy], [x + 1.5, 28 + hy], [x, 31 + hy]], WHITE, 7.6)));
+        s.push(SP([H, rot([7, 34 + b]), [7, 34 + b]], MOUTH, 6.75), SE(30, 33 + b, 15, 1.8, TONGUE, 6.8));
+        [16, 24, 32, 40].forEach(x => s.push(SP([[x - 1.5, 34 + b], [x + 1.5, 34 + b], [x, 31 + b]], WHITE, 6.85)));
       }
-      // cabeça de cima (sobe no bocejo)
-      s.push(E(44, 22 + hy, 21, 10, g, 6.5));
-      s.push(E(44, 30 + hy, 26, 7, g, 7));
-      s.push(E(37, 26 + hy, 3.5, 2.2, g, 7.5), E(51, 26 + hy, 3.5, 2.2, g, 7.5), SE(37, 26.5 + hy, 1.4, 0.9, gd[4], 7.6), SE(51, 26.5 + hy, 1.4, 0.9, gd[4], 7.6));
-      if (!a) {
-        // boca fechada com dentinhos e cantinhos sorridentes
-        s.push(SR(21, 36 + b, 46, 1, gd[4], 7.2), px(20, 35 + b, gd[4], 7.2), px(67, 35 + b, gd[4], 7.2));
-        [26, 34, 54, 62].forEach(x => s.push(SP([[x - 1, 37 + b], [x + 1, 37 + b], [x, 39 + b]], WHITE, 7.3)));
-        [30, 58].forEach(x => s.push(SP([[x - 1, 36 + b], [x + 1, 36 + b], [x, 34 + b]], WHITE, 7.3)));
-      }
+      // crânio e olhos
+      s.push(E(60, 26 + cy, 16, 11, g, 6.5));
+      s.push(...[[70, 18], [74, 23]].map(([x, y]) => P([[x - 2, y + 2 + cy], [x, y - 2 + cy], [x + 2, y + 2 + cy]], gd, 6.4)));
+      // focinho de cima (gira no bocejo)
+      s.push(P(rp([[56, 21], [16, 23], [9, 24], [5, 27], [5, 31], [8, 34], [56, 34]]), g, 7));
+      s.push(SP(rp([[48, 23], [16, 24.5], [11, 25.5], [20, 26], [48, 25.5]]), g[1], 7.1));
+      const nt = rot([9, 25 + b]);
+      s.push(E(nt[0], nt[1], 4, 2.8, g, 7.5), SE(nt[0] - 1.5, nt[1] + 0.5, 1, 0.8, gd[4], 7.6), SE(nt[0] + 1.5, nt[1] + 0.5, 1, 0.8, gd[4], 7.6));
+      [14, 22, 30, 38].forEach(x => s.push(SP(rp([[x - 1.5, 34], [x + 1.5, 34], [x, 36.5]]), WHITE, 7.3)));
+      if (!a) s.push(SR(8, 34 + b, 47, 1, gd[4], 7.2), px(55, 33 + b, gd[4], 7.2), px(56, 32 + b, gd[4], 7.2));
       // calombos dos olhos
-      s.push(E(30, 15 + hy, 7.5, 6.5, g, 8), E(58, 15 + hy, 7.5, 6.5, g, 8));
-      s.push(...[38, 44, 50].map(x => P([[x - 2, 13 + hy], [x, 9.5 + hy], [x + 2, 13 + hy]], gd, 6.6)));
+      s.push(E(52, 15 + cy, 7, 6.5, g, 8), E(66, 14 + cy, 6, 5.5, g, 7.9));
       if (a) {
-        s.push(...closedEye(26, 15 + hy, 8, false, '#1a2a10'), ...closedEye(54, 15 + hy, 8, false, '#1a2a10'));
-        s.push(SE(23, 18 + hy, 1.2, 1.8, '#9ad0ff', 46), SE(65, 18 + hy, 1.2, 1.8, '#9ad0ff', 46));
+        s.push(...closedEye(48, 15 + cy, 8, false, '#1a2a10'), ...closedEye(63, 14 + cy, 7, false, '#1a2a10'));
+        s.push(SE(46, 19 + cy, 1.2, 1.8, '#9ad0ff', 46));
       } else {
-        s.push(...eye(30, 16 + hy, 3.2, 4, 40, { iris: '#d09020' }), ...eye(58, 16 + hy, 3.2, 4, 40, { iris: '#d09020' }));
-        // pálpebras sonolentas
-        s.push(E(30, 12.8 + hy, 5, 3.6, g, 44, { noInner: true }), E(58, 12.8 + hy, 5, 3.6, g, 44, { noInner: true }));
-        s.push(SR(26, 15 + hy, 9, 1, gd[4], 44.5), SR(54, 15 + hy, 9, 1, gd[4], 44.5));
-        s.push(...zzz(73, 9 + b), ...zzz(79, 3 - b));
+        s.push(...eye(52, 16 + cy, 3.6, 4.4, 40, { iris: '#d09020' }), ...eye(66, 15 + cy, 3.2, 4, 40, { iris: '#d09020' }));
+        s.push(E(52, 11.6 + cy, 5, 2.6, g, 44, { noInner: true }), E(66, 11 + cy, 4.4, 2.4, g, 44, { noInner: true }));
+        s.push(SR(48, 13 + cy, 9, 1, gd[4], 44.5), SR(62, 12 + cy, 8, 1, gd[4], 44.5));
+        s.push(...zzz(76, 7 + b), ...zzz(82, 1 + b));
       }
-      s.push(blush(22, 31 + hy, 3, 1.4), blush(66, 31 + hy, 3, 1.4));
+      s.push(blush(47, 29 + cy, 3, 1.4), blush(70, 28 + cy, 2.4, 1.3));
       // vitória-régia com flor na cabeça
-      s.push(E(47, 9 + hy, 7, 2.4, pad, 9), SP([[47, 9 + hy], [53, 7 + hy], [54, 9.5 + hy]], pad[3], 9.1));
-      s.push(SE(44, 7 + hy, 2, 1.6, flw[1], 9.5), SE(42.5, 7.5 + hy, 1.4, 1.2, flw[2], 9.4), SE(45.5, 7.5 + hy, 1.4, 1.2, flw[2], 9.4), px(44, 7 + hy, '#fff0a0', 9.6));
+      s.push(E(60, 8 + cy, 7, 2.4, pad, 9), SP([[60, 8 + cy], [66, 6 + cy], [67, 8.5 + cy]], pad[3], 9.1));
+      s.push(SE(57, 6 + cy, 2, 1.6, flw[1], 9.5), SE(55.5, 6.5 + cy, 1.4, 1.2, flw[2], 9.4), SE(58.5, 6.5 + cy, 1.4, 1.2, flw[2], 9.4), px(57, 6 + cy, '#fff0a0', 9.6));
       return s;
     },
     map: {
       w: 24, h: 24, shapes: f => {
         const g = R(108, 42, 38), bel = R(52, 55, 78), b = f === 1 ? 1 : 0;
         return [
-          E(20, 18, 4, 2.4, g, 0.5, { rot: -0.6 }),
-          E(5, 21, 3, 2, g, 1), E(19, 21, 3, 2, g, 1),
-          E(12, 16, 9.5, 6.5, g, 2), E(12, 18, 5.5, 4, bel, 3, { flat: true }),
-          E(12, 11 + b, 8, 4, g, 4), E(12, 8 + b, 6, 3.5, g, 3.8),
-          E(8, 6 + b, 2.5, 2.2, g, 5), E(16, 6 + b, 2.5, 2.2, g, 5), SR(7, 6 + b, 3, 1, DARK, 6), SR(15, 6 + b, 3, 1, DARK, 6),
-          SR(5, 13 + b, 14, 1, R(112, 40, 30)[4], 4.5), px(8, 14 + b, WHITE, 4.6), px(15, 14 + b, WHITE, 4.6),
-          SE(13, 4 + b, 2.5, 1, R(118, 58, 46)[1], 6), px(12, 3 + b, '#ff8ac0', 6.5),
+          E(21, 18, 3, 2, g, 0.5, { rot: -0.6 }),
+          E(8, 21, 3, 2, g, 1), E(19, 21, 3, 2, g, 1),
+          E(14, 16, 8.5, 6.5, g, 2), E(14, 18, 5, 4, bel, 3, { flat: true }),
+          E(16, 9 + b, 6, 4, g, 3.8), Rc(1, 9 + b, 15, 5, 2, g, 4), E(2.5, 9.5 + b, 2, 1.5, g, 4.5),
+          SR(2, 13 + b, 13, 1, R(112, 40, 30)[4], 4.6), px(5, 14 + b, WHITE, 4.7), px(10, 14 + b, WHITE, 4.7),
+          E(14, 6 + b, 2.5, 2.2, g, 5), E(19, 6 + b, 2.2, 2, g, 5), SR(13, 6 + b, 3, 1, DARK, 6), SR(18, 6 + b, 2, 1, DARK, 6),
+          SE(17, 4 + b, 2.5, 1, R(118, 58, 46)[1], 6), px(16, 3 + b, '#ff8ac0', 6.5),
         ];
       },
     },
@@ -395,12 +397,12 @@
       s.push(P(shift([[8, 31], [5, 22], [8, 14], [15, 9], [25, 9], [32, 14], [35, 22], [33, 31], [26, 35], [14, 35]], 0, y), rk, 2));
       s.push(SP(shift([[9, 16], [15, 11], [21, 11], [13, 17]], 0, y), rk2[1], 2.2), SP(shift([[30, 27], [33, 22], [32, 29]], 0, y), rk[3], 2.2));
       // rachaduras de lava
-      const cr = [[[8, 24], [11, 26], [10, 30]], [[31, 16], [29, 20], [32, 23]], [[18, 32], [21, 29], [24, 33]]];
+      const cr = [[[6, 22], [9, 24], [8, 28]], [[30, 12], [28, 15], [31, 17]], [[30, 33], [32, 29], [34, 30]], [[11, 13], [13, 16]]];
       cr.forEach(c => { for (let i = 0; i < c.length - 1; i++) s.push(limb(c[i][0], c[i][1] + y, c[i + 1][0], c[i + 1][1] + y, 1.6, null, 3, { solid: lava })); });
-      s.push(px(10, 26 + y, hot, 3.2), px(30, 20 + y, hot, 3.2), px(21, 30 + y, hot, 3.2));
+      s.push(px(8, 24 + y, hot, 3.2), px(29, 14 + y, hot, 3.2), px(32, 30 + y, hot, 3.2));
       s.push(...sparks(a ? [[4, 10], [36, 8], [2, 18], [37, 17], [9, 3], [31, 2]] : [[5, 12 - b], [35, 10 + b], [33, 4]], hot));
       const ey = 21 + y;
-      s.push(...eye(15, ey, 2.8, 3.4, 40, { iris: '#ff6a10' }), ...eye(25, ey, 2.8, 3.4, 40, { iris: '#ff6a10' }));
+      s.push(...eye(15, ey, 3.2, 4, 40, { iris: '#ff7a10' }), ...eye(25, ey, 3.2, 4, 40, { iris: '#ff7a10' }));
       s.push(blush(11, ey + 4, 2, 1.1, 38, '#ff7a4a'), blush(29, ey + 4, 2, 1.1, 38, '#ff7a4a'));
       if (a) s.push(SE(20, ey + 5, 2.6, 2, '#ffb02a', 44), SE(20, ey + 5.5, 1.4, 1, '#fff2a0', 45), brow(11, ey - 6, 6, 1, -1, 45, '#1a0e10'), brow(23, ey - 6, 6, 1, 1, 45, '#1a0e10'));
       else s.push(...smile(18, ey + 4, 4, '#1a0e10'));
@@ -421,7 +423,7 @@
   D.morcego_fogo = {
     name: 'Morcego-Fogo', w: 54, h: 38,
     shapes: f => {
-      const fur = R(355, 62, 40), wg = R(20, 88, 56), face = R(28, 70, 72), b = f === 1 ? 1 : 0, a = f === 2;
+      const fur = R(355, 62, 40), wg = R(20, 88, 56), face = R(34, 85, 82), b = f === 1 ? 1 : 0, a = f === 2;
       const s = [];
       const up = f === 1 ? -4 : a ? -6 : 0, y = 2;
       const wing = [[20, 15], [13, 5 + up], [6, 4 + up], [7, 9 + up], [1, 11 + up], [5, 15 + up * 0.5], [2, 20 + up * 0.3], [8, 20], [9, 25], [14, 21], [16, 25], [21, 21]];
@@ -435,7 +437,7 @@
       s.push(...flame(27, 9 + y, a ? 11 : 8 + b, a ? 8 : 6, 2.6));
       s.push(E(27, 18 + y, 10, 9.5, fur, 3), E(27, 20 + y, 7, 5.5, face, 3.5, { flat: true }));
       const ey = 17 + y;
-      s.push(...eye(23, ey, 2.6, 3.2, 40, { iris: '#e0a010' }), ...eye(31, ey, 2.6, 3.2, 40, { iris: '#e0a010' }));
+      s.push(...eye(22.5, ey, 3, 3.8, 40, { iris: '#c02a10' }), ...eye(31.5, ey, 3, 3.8, 40, { iris: '#c02a10' }));
       s.push(SE(27, ey + 3.5, 1, 0.8, '#7a1a20', 44), blush(19.5, ey + 4, 1.8, 1, 38, '#ff6a6a'), blush(34.5, ey + 4, 1.8, 1, 38, '#ff6a6a'));
       if (a) s.push(...openMouth(27, ey + 6, 2.2, 1.8), px(25, ey + 5, WHITE, 46), px(29, ey + 5, WHITE, 46), brow(19, ey - 6, 5, 1, -1, 45, '#3a0a10'), brow(30, ey - 6, 5, 1, 1, 45, '#3a0a10'));
       else s.push(...smile(25, ey + 5, 4, '#5a1a20'), px(25, ey + 6, WHITE, 46), px(28, ey + 6, WHITE, 46));
@@ -457,7 +459,7 @@
   D.tartaruga_lava = {
     name: 'Tartaruga-Lava', w: 52, h: 42,
     shapes: f => {
-      const rk = R(12, 28, 28), rim = R(18, 34, 40), sk = R(36, 85, 58), lava = '#ff7a1a', hot = '#ffd84a', b = f === 1 ? 1 : 0, a = f === 2;
+      const rk = R(14, 30, 34), rim = R(18, 34, 44), sk = R(36, 85, 58), lava = '#ff7a1a', hot = '#ffd84a', b = f === 1 ? 1 : 0, a = f === 2;
       const s = [];
       // patas
       s.push(E(9, 35, 5.5, 4, sk, 1), E(43, 35, 5.5, 4, sk, 1));
@@ -469,8 +471,8 @@
       else s.push(...puff(26, 2.5 - b, 2.2, R(250, 20, 82), 2.3));
       // casco
       s.push(E(26, 23 + ey0, 20, 12.5 - b * 0.5, rk, 2), E(26, 31, 22, 4, rim, 2.8));
-      [[17, 19], [26, 17], [35, 19], [21, 26], [31, 26]].forEach(([x, y]) => s.push(SE(x, y + ey0, 3.6, 2.6, rk[1], 2.3)));
-      const cr = [[[10, 24], [14, 22], [17, 24]], [[22, 21], [26, 22], [30, 21]], [[34, 24], [38, 22], [42, 24]], [[26, 13], [26, 16]]];
+      [[12, 18], [26, 16], [40, 18]].forEach(([x, y]) => s.push(SE(x, y + ey0, 3.2, 2, rk[1], 2.3)));
+      const cr = [[[19, 13], [18, 18], [20, 23], [19, 29]], [[33, 13], [34, 18], [32, 23], [33, 29]], [[7, 23], [12, 22], [19, 23]], [[33, 23], [40, 22], [45, 23]]];
       cr.forEach(c => { for (let i = 0; i < c.length - 1; i++) s.push(limb(c[i][0], c[i][1] + ey0, c[i + 1][0], c[i + 1][1] + ey0, 1.4, null, 2.5, { solid: lava })); });
       [10, 18, 26, 34, 42].forEach(x => s.push(px(x, 31, hot, 3)));
       // cabeça
@@ -531,8 +533,8 @@
       s.push(blush(28, ey + 8, 3, 1.5), blush(62, ey + 8, 3, 1.5));
       if (a) {
         s.push(SE(45, 44 + b, 3, 2.6, MOUTH, 44), SE(45, 45 + b, 1.8, 1.2, TONGUE, 45));
-        s.push(...puff(34, 33 + b, 3, SMOKE, 30), ...puff(26, 24, 4, SMOKE, 30), ...puff(19, 13, 5, SMOKE, 30));
-        s.push(...puff(56, 33 + b, 3, SMOKE, 30), ...puff(64, 24, 4, SMOKE, 30), ...puff(71, 13, 5, SMOKE, 30));
+        s.push(...puff(31, 43 + b, 3, SMOKE, 30), ...puff(22, 40, 4, SMOKE, 30), ...puff(11, 33, 5, SMOKE, 30));
+        s.push(...puff(59, 43 + b, 3, SMOKE, 30), ...puff(68, 40, 4, SMOKE, 30), ...puff(79, 33, 5, SMOKE, 30));
       } else s.push(...smile(42, 44 + b, 7, DRG[4]));
       return s;
     },
@@ -608,9 +610,12 @@
         s.push(limb(50 - h[0], h[1], 50 - kk[0], kk[1], 2.4, lg, 1), limb(50 - kk[0], kk[1], 50 - t[0], t[1], 2, lg, 1.1), SE(50 - t[0], t[1], 1.1, 1.1, cr[1], 1.2));
       });
       // abdômen de cristal facetado
-      s.push(E(25, 14 + b * 0.5, 12, 10 - b * 0.5, cr, 2));
-      s.push(SP([[17, 12], [22, 6], [25, 12], [21, 17]], cr[0], 2.2), SP([[27, 8], [31, 7], [33, 13], [28, 14]], cr[1], 2.2), SP([[25, 15], [30, 17], [26, 22], [21, 20]], cr[3], 2.15));
-      s.push(...pxs([[20, 7], [32, 10]], WHITE, 2.4));
+      const gy = b;
+      s.push(P(shift([[13, 14], [17, 6], [25, 2], [33, 6], [37, 14], [33, 21], [25, 24], [17, 21]], 0, gy), cr, 2));
+      s.push(SP(shift([[19, 9], [25, 5], [31, 9], [29, 15], [21, 15]], 0, gy), cr[0], 2.2));
+      s.push(SP(shift([[14, 14], [17, 7], [19, 9], [21, 15]], 0, gy), cr[1], 2.2), SP(shift([[36, 14], [33, 7], [31, 9], [29, 15]], 0, gy), cr[2], 2.2));
+      s.push(SP(shift([[21, 15], [29, 15], [33, 20], [25, 23], [17, 20]], 0, gy), cr[3], 2.2), SP(shift([[14, 14], [21, 15], [17, 20]], 0, gy), cr[2], 2.2), SP(shift([[36, 14], [29, 15], [33, 20]], 0, gy), cr[3], 2.15));
+      s.push(...pxs([[22, 7], [23, 7], [22, 8], [31, 12]], WHITE, 2.4));
       // cabeça
       s.push(E(25, 26 + b, 10.5, 8.5, cr2, 3));
       const ey = 26 + b;
@@ -704,9 +709,10 @@
       s.push(...crystal(83, 40 + ay, 6, 16, 0.55, cr, 7, lit), ...crystal(76, 37 + ay, 5, 12, 0.12, cr, 7.1, lit));
       // cabeça
       s.push(...crystal(39, 12 + b, 5, 11, -0.35, cr, 3.5, lit), ...crystal(46, 11 + b, 6, 15, 0, cr, 3.6, lit), ...crystal(53, 12 + b, 5, 10, 0.35, cr, 3.5, lit));
-      s.push(Rc(30, 10 + b, 32, 22, 7, st2, 4), SP([[33, 13 + b], [42, 12 + b], [33, 19 + b]], st2[0], 4.2));
+      const hd = R(252, 24, 58);
+      s.push(Rc(29, 9 + b, 34, 23, 8, hd, 4), SP([[33, 13 + b], [42, 12 + b], [33, 19 + b]], hd[0], 4.2));
       const ey = 21 + b;
-      s.push(...eye(39, ey, 3.6, 4.6, 40, { iris: cr[1] }), ...eye(53, ey, 3.6, 4.6, 40, { iris: cr[1] }));
+      s.push(...eye(39, ey, 4, 5, 40, { iris: cr[1] }), ...eye(53, ey, 4, 5, 40, { iris: cr[1] }));
       s.push(brow(33, ey - 8, 8, 1, -1, 45, st[4], 2), brow(51, ey - 8, 8, 1, 1, 45, st[4], 2));
       s.push(blush(34, ey + 6, 2.2, 1.1, 38, '#ff9ac8'), blush(58, ey + 6, 2.2, 1.1, 38, '#ff9ac8'));
       if (a) s.push(...openMouth(46, ey + 7, 3, 2)); else s.push(...frown(44, ey + 6, 5, st[4]));
@@ -742,14 +748,10 @@
       s.push(E(26, 59, 4.5, 2.4, cr, 4), E(40, 59, 4.5, 2.4, cr, 4));
       // juba de folhas
       const cols = [lf, lf2, lf3, lf, lf2, lf3, lf, lf2, lf3, lf];
-      for (let i = 0; i < 10; i++) {
-        const ang = Math.PI * (0.05 + 0.9 * i / 9) + Math.PI * 0.0;
-        const aa = Math.PI - ang + Math.PI * 0; // de baixo-esquerda passando por cima não; aqui só laterais e baixo
-        const t = -Math.PI * 0.15 + Math.PI * 1.3 * i / 9; // de cima-direita a cima-esquerda pela frente
-        const an = Math.PI / 2 - Math.PI * 0.75 + (Math.PI * 1.5) * i / 9 + Math.PI * 0;
-        const A = -Math.PI * 0.1 + Math.PI * 1.2 * (i / 9);
-        const x = 33 + Math.cos(A) * 14, y = 32 + hy + Math.sin(A) * 9;
-        s.push(...leaf(x - Math.cos(A) * 4, y - Math.sin(A) * 3, 11, 3.6, A, cols[i], 4.2, true));
+      for (let i = 0; i < 12; i++) {
+        const A = Math.PI * (0.62 + 1.76 * i / 11);
+        const x = 33 + Math.cos(A) * 12, y = 27 + hy + Math.sin(A) * 9.5;
+        s.push(...leaf(x, y, 9, 3.6, A, cols[i % cols.length], 4.2 - Math.abs(Math.sin(A)) * 0.1, true));
       }
       // orelhas de folha
       const ear = [[22, 22], [16, 12], [15, 2], [23, 8], [28, 16]];
@@ -827,12 +829,12 @@
   D.escaravelho_rei = {
     name: 'Escaravelho Rei', w: 64, h: 60, boss: true,
     shapes: f => {
-      const sh = R(174, 72, 40), gd = PAL.ouro, bd = R(255, 34, 30), lp = R(226, 72, 48), sun = R(40, 95, 62), b = f === 1 ? 1 : 0, a = f === 2;
+      const sh = R(174, 72, 40), gd = PAL.ouro, bd = R(258, 32, 42), lp = R(226, 72, 48), sun = R(40, 95, 62), b = f === 1 ? 1 : 0, a = f === 2;
       const s = [];
       // disco solar erguido
-      const sy = a ? -4 : 0;
-      s.push(E(32, 12 + sy, 12, 12, sun, 0.2, { light: 0.15 }), E(32, 12 + sy, 7, 7, R(48, 100, 75), 0.3, { flat: true, light: 0.2, noInner: true }));
-      for (let i = 0; i < 8; i++) { const t = Math.PI * 2 * i / 8 + 0.2; s.push(SP([[32 + Math.cos(t - 0.15) * 12, 12 + sy + Math.sin(t - 0.15) * 12], [32 + Math.cos(t) * 16, 12 + sy + Math.sin(t) * 16], [32 + Math.cos(t + 0.15) * 12, 12 + sy + Math.sin(t + 0.15) * 12]], sun[1], 0.1)); }
+      const sy = a ? -2 : 0;
+      s.push(E(32, 14 + sy, 10, 10, sun, 0.2, { light: 0.15 }), E(32, 14 + sy, 6, 6, R(48, 100, 75), 0.3, { flat: true, light: 0.2, noInner: true }));
+      for (let i = 0; i < 8; i++) { const t = Math.PI * 2 * i / 8 + 0.2; s.push(SP([[32 + Math.cos(t - 0.18) * 10, 14 + sy + Math.sin(t - 0.18) * 10], [32 + Math.cos(t) * 13.5, 14 + sy + Math.sin(t) * 13.5], [32 + Math.cos(t + 0.18) * 10, 14 + sy + Math.sin(t + 0.18) * 10]], sun[1], 0.1)); }
       // patinhas segurando o sol e de apoio
       s.push(limb(20, 30, 16, 18 + sy, 2.6, bd, 1), limb(44, 30, 48, 18 + sy, 2.6, bd, 1));
       [[16, 40, 7, 46], [17, 46, 10, 56], [46, 40, 57, 46], [45, 46, 54, 56]].forEach(([x0, y0, x1, y1]) => s.push(limb(x0, y0, x1, y1 - (a ? 2 : 0), 2.6, bd, 1)));
@@ -877,7 +879,7 @@
       // rabo curto
       s.push(E(49, 50, 5, 8, fur, 0, { rot: 0.85 }), E(54, 45, 3, 3, tuft, 0.1));
       // corpo
-      s.push(E(32, 48 + b * 0.5, 14, 12 - b * 0.5, fur, 1), E(32, 47, 8, 9, cr, 2, { flat: true }));
+      s.push(E(32, 48 + b * 0.5, 14, 12 - b * 0.5, fur, 1), E(32, 44, 7, 5.5, cr, 2, { flat: true }));
       [[22, 44], [42, 46], [24, 52]].forEach(([x, y]) => s.push(SE(x, y, 1.6, 1.3, sp[2], 1.5)));
       const py = a ? -2 : 0;
       s.push(Rc(23, 47 + py, 7, 12, 3, fur, 3, { round: true }), Rc(34, 47 + py, 7, 12, 3, fur, 3, { round: true }));
@@ -886,7 +888,7 @@
       // orelhas com pincel
       s.push(P(shift([[20, 22], [19, 6], [29, 15]], 0, hy), fur, 4), P(shift([[44, 22], [45, 6], [35, 15]], 0, hy), fur, 4));
       s.push(SP(shift([[21, 19], [20.5, 10], [26, 15]], 0, hy), '#ffb0c8', 4.5), SP(shift([[43, 19], [43.5, 10], [38, 15]], 0, hy), '#ffb0c8', 4.5));
-      s.push(limb(19, 7 + hy, 17, 0 + hy, 1.6, null, 4.6, { solid: tuft[2] }), limb(45, 7 + hy, 47, 0 + hy, 1.6, null, 4.6, { solid: tuft[2] }));
+      s.push(limb(19, 7 + hy, 18, 2 + hy, 1.4, null, 4.6, { solid: tuft[2] }), limb(45, 7 + hy, 46, 2 + hy, 1.4, null, 4.6, { solid: tuft[2] }));
       // juba das bochechas
       const ruff = [[20, 24], [13, 32], [18, 31], [14, 37], [21, 34], [22, 38], [26, 34]];
       s.push(P(shift(ruff, 0, hy), fur, 4.8), P(shift(mirror(ruff, 32), 0, hy), fur, 4.8));
@@ -1015,7 +1017,7 @@
           E(16, 17, 11, 10, fur, 2),
           P([[4, 13], [9, 5], [16, 3], [23, 5], [28, 13], [24, 11], [8, 11]], sc, 3), SE(24, 6, 2, 2, '#ff7aa0', 3.5), px(24, 6, '#fff0a0', 3.6),
           SE(10.5, 16, 5, 5, gl[2], 3), SE(21.5, 16, 5, 5, gl[2], 3), SE(10.5, 16, 3.6, 3.6, '#dff0ff', 4), SE(21.5, 16, 3.6, 3.6, '#dff0ff', 4), SR(14, 15, 4, 2, gl[2], 3),
-          ...closedEye(9, 17, 4, true, DARK, 5), ...closedEye(20, 17, 4, true, DARK, 5), px(8, 14, WHITE, 6), px(19, 14, WHITE, 6),
+          SE(10.5, 16.5, 1.3, 1.6, DARK, 5), SE(21.5, 16.5, 1.3, 1.6, DARK, 5), px(10, 15, WHITE, 6), px(21, 15, WHITE, 6), px(8, 13, WHITE, 6), px(19, 13, WHITE, 6),
           E(16, 23, 3.5, 2.5, R(345, 70, 72), 5), ...smile(14, 26, 4, '#140e22'), blush(6, 21, 1.6, 1), blush(26, 21, 1.6, 1),
         ];
       },

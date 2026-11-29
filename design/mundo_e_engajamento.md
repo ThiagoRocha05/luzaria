@@ -9,10 +9,10 @@ Meta: ~15 horas de jogo para uma criança de 7 anos (cerca de 1h30 por região +
 | 2 | Floresta Sussurrante (floresta) | floresta | 6-12 | Espada de Folha-Prata (cortar) | Cogumelão | pedra2 |
 | 3 | Pântano das Lanternas (pantano) | pantano | 12-17 | Elmo-Lanterna (luz: enxerga longe em telas escuras, scr.dark) | Jacaré Bocejo | pedra3 |
 | 4 | Costa das Conchas (costa) | costa | 17-22 | Braceletes de Concha (empurrar pedras 'B') | Rei Pinça | pedra4 |
-| 5 | Deserto Dourado (deserto) | deserto | 22-27 | Escudo do Sol (refletir) | Besouro Rolador | pedra5 |
+| 5 | Deserto Dourado (deserto) | deserto | 22-27 | Escudo do Sol (refletir: girar espelhos 'M' com o botão A; o raio sai de 'Z' e acende cristais '*') | Besouro Rolador | pedra5 |
 | 6 | Vulcão Brasa (vulcao) | vulcao | 27-32 | Peitoral de Magma + Fogo do Pipoca (fogo: acende tochas 'R', derrete gelo 'I') | Dragão Fumacinha (primo do Pipoca, ensina o fogo) | pedra6 |
-| 7 | Picos Gelados (picos) | picos | 32-37 | Botas de Gelo (deslizar sem cair; gelo 'i') | Friozão | pedra7 |
-| 8 | Grutas de Cristal (grutas) | grutas | 37-43 | Braceletes de Cristal | Golem de Cristal | pedra8 |
+| 7 | Picos Gelados (picos) | picos | 32-37 | Botas de Gelo (patinar: anda no gelo 'i' sem escorregar e atravessa gelo fino 'w') | Friozão | pedra7 |
+| 8 | Grutas de Cristal (grutas) | grutas | 37-43 | Braceletes de Cristal (quebrar: parede rachada 'k' com o botão A) | Golem de Cristal | pedra8 |
 | 9 | Castelo das Nuvens (ceu) | ceu | 43-50 | Elmo da Aurora (entregue por Chuvisca redimida) | Rainha Chuvisca (3 fases, final por empatia) | final |
 
 Ligação entre regiões: a última tela de uma região tem `exits: { e: '<proxima>:0,0' }` (ou o lado combinado no brief), com abertura nas linhas 5 a 7 da borda leste; a tela de entrada da próxima abre as linhas 5 a 7 da borda oeste. Use exatamente o id de entrada `<area>:0,0`.
@@ -35,3 +35,9 @@ Ligação entre regiões: a última tela de uma região tem `exits: { e: '<proxi
 
 ## Tom
 Fofo, engraçado, corajoso. Frases de no máximo 12 palavras. Nada assustador: inimigos são bichinhos possuídos por névoa que ficam livres ao perder. Use {o|a} para gênero e {name}.
+
+## Tiles e objetos extras (motor)
+- 'M' espelho (at: {orient: '/' ou '\\'}), gira com A se tiver 'refletir'. 'Z' emissor de raio de sol (at: {dir: 'right'|'left'|'up'|'down'}). '*' cristal; acende quando o raio chega (puzzle: todos os w.ents kind 'crystal' com lit).
+- 'k' parede rachada: quebra com A se tiver 'quebrar'.
+- 'w' gelo fino sobre água: só atravessa com 'patinar'. 'i' gelo escorregadio: com 'patinar' não escorrega.
+- scr.dark = true: tela escura; com 'luz' o raio de visão dobra.

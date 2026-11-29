@@ -160,8 +160,7 @@
       const step = 1000 / 60;
       const loop = now => {
         acc += Math.min(100, now - last); last = now;
-        while (acc >= step) { this.update(); acc -= step; }
-        this.render();
+        try { while (acc >= step) { this.update(); acc -= step; } this.render(); } catch (e) { console.error('Erro no loop:', e); acc = 0; }
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);

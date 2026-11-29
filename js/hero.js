@@ -207,7 +207,7 @@
     if (dir !== 'side' && equip.escudo) upper(ARM.escudo[dir], gemMap('escudo'));
     const w = equip.arma;
     const wtype = w ? w.type : 'madeira';
-    const wmap = w ? Object.assign(metal('arma'), { g: ELEM_GEM[w.elem || 'null'] }) : { p: '#9a6a3a', q: '#5a3a1a' };
+    const wmap = w && wtype !== 'madeira' ? Object.assign(metal('arma'), { g: ELEM_GEM[w.elem || 'null'] }) : { p: '#9a6a3a', q: '#5a3a1a' };
     upper(weaponRows(wtype, dir), wmap);
     cache[key] = c;
     return c;
@@ -287,7 +287,7 @@
     }
     // arma na mão direita
     const w = equip.arma, wt = w ? w.type : 'madeira';
-    const wr = w ? mat('arma') : R(30, 45, 45);
+    const wr = w && wt !== 'madeira' ? mat('arma') : R(30, 45, 45);
     const hx = armUp ? 41 : 39, hy = armUp ? 22 : 44 + lift;
     const handle = R(28, 40, 32);
     const dir = armUp ? -1 : 1; // ataque: arma inclinada à frente

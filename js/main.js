@@ -73,7 +73,7 @@
           this.t++;
           for (let i = 0; i < SLOTS_N; i++) {
             const r = this.rect(i), d = Save.load(i);
-            const er = { x: r.x + r.w - 26, y: r.y + 4, w: 22, h: 16 };
+            const er = { x: r.x + r.w - 32, y: r.y + 2, w: 30, h: 24 };
             if (d && Input.takeTap(er)) { this.confirm = i; Audio.sfx('cursor'); continue; }
             if (Input.takeTap(r)) {
               Audio.sfx('ok');

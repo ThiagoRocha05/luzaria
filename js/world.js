@@ -69,7 +69,9 @@
 
   // ---------- Cena do mundo ----------
   const bakeCache = {};
-  function getBaked(scr) { if (!bakeCache[scr.id]) bakeCache[scr.id] = Tiles.bake(scr); return bakeCache[scr.id]; }
+  function colorLoss() { const P = Game.p; if (!P || P.flags.final_feliz) return 0; const n = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'].filter(f => P.flags[f]).length; return Math.max(0, 0.38 - n * 0.048); }
+  function desat(c, k) { if (k <= 0.01) return; const x = c.getContext('2d'); x.save(); x.globalCompositeOperation = 'saturation'; x.globalAlpha = k; x.fillStyle = '#808080'; x.fillRect(0, 0, c.width, c.height); x.restore(); }
+  function getBaked(scr) { const k = colorLoss(); const key = scr.id + ':' + k.toFixed(3); if (!bakeCache[key]) { const b = Tiles.bake(scr); desat(b.base, k); desat(b.over, k); bakeCache[key] = b; } return bakeCache[key]; }
 
   const World = {
     scr: null, baked: null, ents: [], player: null, busy: false, idle: 0, trail: [], ambient: [],
@@ -84,6 +86,7 @@
       this.scr = scr; this.baked = getBaked(scr);
       this.map = scr.map.map(r => r.split(''));
       const P = Game.p; P.screen = id; P.x = x; P.y = y; if (dir) P.dir = dir;
+      P.visited = P.visited || {}; P.visited[scr.region] = true;
       this.player = { x, y, px: x * TS, py: y * TS, dir: P.dir, moving: false, frame: 0, anim: 0, jump: 0, swing: 0, inv: 0, slide: null };
       this.trail = []; for (let i = 0; i < 4; i++) this.trail.push({ x, y, dir: P.dir });
       this.buildEntities();
@@ -393,7 +396,7 @@
       // reassa a tela com o tile modificado
       const mod = Object.assign({}, this.scr, { map: this.map.map(r => r.join('')).map((r, y) => r) });
       // chão sob entidades vira '.'
-      this.baked = Tiles.bake(mod);
+      this.baked = Tiles.bake(mod); desat(this.baked.base, colorLoss()); desat(this.baked.over, colorLoss());
     },
     openChest(e) {
       const P = Game.p;
@@ -570,7 +573,6 @@
         this.drawScreen(ctx, tr.old.baked, tr.old.scr, tr.old.ents, ox, oy, false);
         this.drawScreen(ctx, this.baked, this.scr, this.ents, ox + tr.dx * W, oy + tr.dy * ROWS * TS, true);
       } else this.drawScreen(ctx, this.baked, this.scr, this.ents, 0, 0, true);
-      this.drawColorLoss(ctx);
       this.drawAmbient(ctx);
       Gfx.Particles.draw(ctx);
       this.drawHUD(ctx);
@@ -607,7 +609,7 @@
     drawColorLoss(ctx) {
       const P = Game.p; if (P.flags.final_feliz) return;
       const n = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'].filter(f => P.flags[f]).length;
-      const k = Math.max(0, 0.55 - n * 0.068);
+      const k = Math.max(0, 0.38 - n * 0.048);
       if (k <= 0.01) return;
       ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = k; ctx.fillStyle = '#808080'; ctx.fillRect(0, 8, W, H - 8); ctx.restore();
     },
@@ -889,7 +891,7 @@
       return new Promise(res => {
         World.busy = true; Audio.sfx('encounter'); Audio.stopMusic();
         Engine.flash = 0.8;
-        World.spiral = { t: 0, done: () => { Battle.start(list.map(e => typeof e === 'string' ? { type: e } : e), Object.assign({ region: World.scr.regionNum, biome: World.scr.biome }, opts)).then(r => { Audio.play(World.scr.music); res(r); }); } };
+        World.spiral = { t: 0, done: () => { Battle.start(list.map(e => typeof e === 'string' ? { type: e } : e), Object.assign({ region: World.scr.regionNum, biome: World.scr.biome }, opts)).then(r => { Audio.play(World.scr.music); if (r === 'lose') { World.busy = false; setTimeout(() => World.respawn(), 50); } res(r); }); } };
       });
     },
     async levelUps(ups) {

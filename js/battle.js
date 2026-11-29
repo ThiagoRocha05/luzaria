@@ -74,8 +74,8 @@
       golpes: { x: x0 + bw + gx, y: y0, w: bw, h: bh, h1: 275, s1: 55, label: 'Golpes', icon: 'golpes' },
       mochila: { x: x0, y: y0 + bh + gy, w: bw, h: bh, h1: 40, l1: 50, label: 'Mochila', icon: 'mochila' },
       defender: { x: x0 + bw + gx, y: y0 + bh + gy, w: bw, h: bh, h1: 210, label: 'Defender', icon: 'defender' },
-      fugir: { x: 6, y: H - 24, w: 50, h: 18, h1: 220, s1: 10, l1: 55, label: 'Fugir', icon: 'fugir' },
-      auto: { x: 6, y: 4, w: 52, h: 18, h1: 140, s1: 50, l1: 45, label: 'AUTO' },
+      fugir: { x: 4, y: H - 26, w: 60, h: 22, h1: 220, s1: 10, l1: 55, label: 'Fugir', icon: 'fugir' },
+      auto: { x: 4, y: 3, w: 58, h: 22, h1: 140, s1: 50, l1: 45, label: 'AUTO' },
       voltar: { x: W - 66, y: H - 100, w: 60, h: 18, h1: 220, s1: 10, l1: 55, label: 'Voltar' },
     };
   })();
@@ -686,7 +686,7 @@
       // AUTO
       const ab = Object.assign({}, BTN.auto, { h1: this.auto ? 130 : 220, s1: this.auto ? 60 : 10 });
       Gfx.button(ctx, ab, this.auto);
-      Font.drawCentered(ctx, this.auto ? 'AUTO ✓' : 'AUTO', ab.x + ab.w / 2, ab.y + 4 + (this.auto ? 2 : 0), '#fff', 'rgba(20,16,24,0.6)');
+      Font.drawCentered(ctx, this.auto ? 'AUTO ✓' : 'AUTO', ab.x + ab.w / 2, ab.y + 6 + (this.auto ? 2 : 0), '#fff', 'rgba(20,16,24,0.6)');
       // mensagem
       if (this.msg && this.ui !== 'skills' && this.ui !== 'bag') {
         const mw = this.ui === 'menu' ? W - 210 : W - 12;
@@ -705,7 +705,7 @@
           if (k === 'lutar') { const t = this.alive()[0]; const m = t ? Data.elemMult(this.st.elem, t.elem) : 1; if (m > 1) Font.draw(ctx, '▲', b.x + b.w - 12, b.y + 3, '#9aff8a', '#241a30'); else if (m < 1) Font.draw(ctx, '▼', b.x + b.w - 12, b.y + 3, '#b0a8c0', '#241a30'); }
           if (this.menuSel === i && !Input.usingTouch) { ctx.strokeStyle = '#fff'; ctx.strokeRect(b.x - 1.5, b.y - 1.5, b.w + 3, b.h + 4); }
         });
-        if (!this.boss) { Gfx.button(ctx, BTN.fugir); ctx.drawImage(UI.icon('fugir'), BTN.fugir.x + 3, BTN.fugir.y + 2); Font.draw(ctx, 'Fugir', BTN.fugir.x + 18, BTN.fugir.y + 4, '#fff', 'rgba(20,16,24,0.6)'); }
+        if (!this.boss) { Gfx.button(ctx, BTN.fugir); ctx.drawImage(UI.icon('fugir'), BTN.fugir.x + 4, BTN.fugir.y + 4); Font.draw(ctx, 'Fugir', BTN.fugir.x + 22, BTN.fugir.y + 6, '#fff', 'rgba(20,16,24,0.6)'); }
         if (!this.msg) { Gfx.panel(ctx, 6, H - 46, W - 210, 40, '#5a9ae8'); Font.draw(ctx, 'O que vai fazer?', 14, H - 39, UI.TEXT, UI.TEXT_SH); }
       }
       if (this.ui === 'skills') {

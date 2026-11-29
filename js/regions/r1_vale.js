@@ -59,16 +59,14 @@
         G.world.busy = true;
         G.flash('#ffffff'); G.sfx('hit'); G.shake(5);
         await G.wait(0.6);
-        await G.say(esp.name, 'Agora eu sei quem você é, {name}! Você brilha!', esp);
-        await G.say(esp.name, 'Olhe! O ovo da Vovó está se mexendo!', esp);
+        await G.say(esp.name, 'Agora sei quem você é, {name}! Olhe, o ovo está mexendo!', esp);
         G.shake(3); G.sfx('bump'); await G.wait(0.4); G.shake(5); G.sfx('bump'); await G.wait(0.4);
         G.sfx('sneeze'); G.flash('#fff6c0');
         const egg = G.world.ents.find(e => e.id === 'egg'); if (egg) G.world.ents.splice(G.world.ents.indexOf(egg), 1);
         Gfx.Particles.burst(17 * 16 + 8, 3 * 16 + 14, 30, { colors: ['#fff4c0', '#ffe080', '#ffffff'], speed: 2, g: 0.1, life: 40, size: 2 });
         G.set('pipoca');
         await G.wait(0.5);
-        await G.pipoca('Atchim! Ops... pipoca! Oi! Você é {meu papai|minha mamãe}?');
-        await G.pipoca('Não? Então é {meu amigo|minha amiga}! Eu sou o Pipoca!');
+        await G.pipoca('Atchim! Oi! Eu sou o Pipoca! Você é {meu amigo|minha amiga}?');
         // o sol se apaga
         await G.wait(0.3);
         G.flash('#141018'); G.sfx('faint'); G.shake(4);
@@ -77,9 +75,8 @@
         G.set('intro');
         G.world.buildEntities();
         await G.say(vovo.name, '{name}! A Rainha Chuvisca roubou as Pedras do Sol!', vovo);
-        await G.say(vovo.name, 'Sem elas, Luzaria vai perdendo as cores.', vovo);
-        await G.say(vovo.name, 'Você é {corajoso|corajosa}. Leve minha espada de madeira.', vovo);
-        await G.say(vovo.name, 'E essas maçãs, para quando cansar.', vovo);
+        await G.say(vovo.name, 'Você é {corajoso|corajosa}. Leve minha espada e essas maçãs.', vovo);
+        await G.give(Data.makeEquip('arma', 'couro', { type: 'madeira', name: 'Espada de Madeira da Vovó' }));
         await G.give('maca', 3);
         await G.say(vovo.name, 'A primeira Pedra está com o Javali, a leste.', vovo);
         await G.pipoca('Eu vou junto! Eu sou pequeno, mas sou valente!');
@@ -292,9 +289,13 @@
         'T......................T',
         'TTTTTTTTTTTTTTTTTTTTTTTT',
       ],
-      npcs: [{ id: 'javali_npc', name: 'Javali Resmungão', sprite: 'javali', x: 14, y: 6, if: P => !P.flags.pedra1 }],
+      npcs: [{ id: 'javali_npc', name: 'Javali Resmungão', sprite: 'javali', x: 14, y: 6, if: P => !P.flags.pedra1, talk: async G => {
+        await G.say('Javali Resmungão', 'Grrr! Quer lutar? Então vem! Vou correr!', { sprite: 'javali' });
+        const r = await G.battle([{ type: 'javali' }], { music: 'boss' });
+        if (r === 'win') await winJavali(G);
+      } }],
       triggers: [{
-        x: 6, y: 4, w: 2, h: 5, once: 'javali_visto', if: P => !P.flags.pedra1, run: async G => {
+        x: 6, y: 1, w: 2, h: 11, once: 'javali_visto', if: P => !P.flags.pedra1, run: async G => {
           await G.say('Javali Resmungão', 'Grrr! Esse campo é MEU! A névoa disse que é meu!', { sprite: 'javali' });
           await G.pipoca('Ele está cheio de névoa! Vamos libertar ele!');
           await G.pipoca('Lembra: quando ele avisar que vai correr, Defenda!');
@@ -303,7 +304,7 @@
           else if (r === 'lose') G.set('javali_visto', false);
         },
       }, {
-        x: 6, y: 4, w: 2, h: 5, if: P => P.flags.javali_visto && !P.flags.pedra1, run: async G => {
+        x: 6, y: 1, w: 2, h: 11, if: P => P.flags.javali_visto && !P.flags.pedra1, run: async G => {
           await G.say('Javali Resmungão', 'Voltou? Grrr! Vou correr!', { sprite: 'javali' });
           const r = await G.battle([{ type: 'javali' }], { music: 'boss' });
           if (r === 'win') await winJavali(G);

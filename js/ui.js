@@ -250,10 +250,10 @@
     ctx.globalAlpha = 1;
   }
   function worldTouchRole(p) {
-    if (p.x >= TC.menuBtn.x - 4 && p.y <= TC.menuBtn.y + TC.menuBtn.h + 4) return 'menu';
+    if (p.x >= W - 36 && p.y <= 26) return 'menu';
     if (Math.hypot(p.x - TC.aBtn.x, p.y - TC.aBtn.y) < TC.aBtn.r + 8) return 'a';
     if (Math.hypot(p.x - TC.bBtn.x, p.y - TC.bBtn.y) < TC.bBtn.r + 6) return 'b';
-    if (p.x < W * 0.45 && p.y > H * 0.3) return 'pad';
+    if (p.x < W * 0.5 && p.y > 20) return 'pad';
     return 'a';
   }
 

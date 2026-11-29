@@ -3,7 +3,7 @@
   const W = Engine.W, H = Engine.H;
   const T = () => UI.TEXT, TS2 = () => UI.TEXT_SH;
   const TABS = [
-    { id: 'heroi', label: 'Herói', icon: 'coracao' }, { id: 'equipar', label: 'Equipar', icon: 'espada' },
+    { id: 'heroi', label: 'Herói', icon: 'coracao' }, { id: 'mapa', label: 'Mapa', icon: 'album' }, { id: 'equipar', label: 'Equipar', icon: 'espada' },
     { id: 'mochila', label: 'Mochila', icon: 'mochila' }, { id: 'golpes', label: 'Golpes', icon: 'golpes' },
     { id: 'album', label: 'Álbum', icon: 'album' }, { id: 'opcoes', label: 'Opções', icon: 'engrenagem' },
   ];
@@ -25,7 +25,7 @@
       update() {
         this.t++;
         if (Input.pressed('b') || Input.pressed('menu') || Input.takeTap({ x: W - 30, y: 2, w: 28, h: 20 })) { Audio.sfx('back'); Engine.pop(); return; }
-        TABS.forEach((tb, i) => { if (Input.takeTap({ x: 4, y: 26 + i * 30, w: 74, h: 27 })) { this.tab = i; this.page = 0; this.sel = -1; Audio.sfx('cursor'); } });
+        TABS.forEach((tb, i) => { if (Input.takeTap({ x: 4, y: 24 + i * 27, w: 74, h: 25 })) { this.tab = i; this.page = 0; this.sel = -1; Audio.sfx('cursor'); } });
         if (Input.pressed('up')) { this.tab = (this.tab + TABS.length - 1) % TABS.length; this.page = 0; Audio.sfx('cursor'); }
         if (Input.pressed('down')) { this.tab = (this.tab + 1) % TABS.length; this.page = 0; Audio.sfx('cursor'); }
         const id = TABS[this.tab].id;
@@ -38,9 +38,9 @@
         Font.draw(ctx, formatTime(Game.p.playTime), 60, 8, '#8a8098');
         Gfx.button(ctx, { x: W - 30, y: 4, w: 24, h: 16, h1: 355 }); Font.drawCentered(ctx, 'X', W - 18, 6, '#fff');
         TABS.forEach((tb, i) => {
-          Gfx.button(ctx, { x: 4, y: 26 + i * 30, w: 74, h: 26, h1: i === this.tab ? 48 : 255, s1: i === this.tab ? 85 : 25, l1: i === this.tab ? 58 : 55 }, i === this.tab);
-          ctx.drawImage(UI.icon(tb.icon), 9, 32 + i * 30 + (i === this.tab ? 2 : 0));
-          Font.draw(ctx, tb.label, 26, 33 + i * 30 + (i === this.tab ? 2 : 0), '#fff', 'rgba(20,16,24,0.6)');
+          Gfx.button(ctx, { x: 4, y: 24 + i * 27, w: 74, h: 24, h1: i === this.tab ? 48 : 255, s1: i === this.tab ? 85 : 25, l1: i === this.tab ? 58 : 55 }, i === this.tab);
+          ctx.drawImage(UI.icon(tb.icon), 9, 29 + i * 27 + (i === this.tab ? 2 : 0));
+          Font.draw(ctx, tb.label, 26, 30 + i * 27 + (i === this.tab ? 2 : 0), '#fff', 'rgba(20,16,24,0.6)');
         });
         const id = TABS[this.tab].id;
         this['r_' + id](ctx, 86, 24, W - 92, H - 30);
@@ -61,14 +61,36 @@
         const row = (ic, label, val) => { ctx.drawImage(UI.icon(ic), sx, yy); Font.draw(ctx, label, sx + 18, yy + 2, T(), TS2()); Font.draw(ctx, '' + val, sx + 110, yy + 2, T(), TS2()); yy += 17; };
         row('coracao', 'Vida', `${P.hp}/${st.maxhp}`); row('lutar', 'Força', st.atk); row('defender', 'Defesa', st.def); row('fugir', 'Agilidade', st.agi);
         row('cristal', 'Cristais', P.crystals); row('moeda', 'Moedas', P.coins);
-        yy += 4; Font.draw(ctx, 'Habilidades:', sx, yy, T(), TS2()); yy += 14;
+        yy += 2; Font.draw(ctx, 'Habilidades:', sx, yy, T(), TS2()); yy += 12;
         const ab = Object.keys(P.abilities).map(a => ABIL[a] || a);
         Font.draw(ctx, ab.length ? ab.join(', ') : 'nenhuma ainda', sx, yy, '#6a6080');
         yy += 14; const pedras = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'].filter(f => P.flags[f]).length;
         Font.draw(ctx, `Pedras do Sol: ${pedras}/8`, sx, yy, '#c8902a');
         const reg = World.scr && REGIONS[World.scr.region];
         const obj = reg && reg.objective ? reg.objective(P) : null;
-        if (obj) { yy += 18; Font.draw(ctx, 'Objetivo:', sx, yy, T(), TS2()); Font.wrap(obj, w - 104).slice(0, 3).forEach((l, i) => Font.draw(ctx, l, sx, yy + 13 + i * 12, '#3a7a3a')); }
+        if (obj) { yy += 18; Font.draw(ctx, 'Objetivo:', sx, yy, T(), TS2()); Font.wrap(obj, w - 104).slice(0, 2).forEach((l, i) => Font.draw(ctx, l, sx, yy + 13 + i * 12, '#3a7a3a')); }
+      },
+      // ---- Mapa do continente ----
+      r_mapa(ctx, x, y, w, h) {
+        const P = Game.p; const vis = P.visited || {};
+        const NODES = [['vale', 'Vale', 0.08, 0.72, '#78c24a'], ['floresta', 'Floresta', 0.2, 0.42, '#2e6040'], ['pantano', 'Pântano', 0.33, 0.7, '#5a7a44'], ['costa', 'Costa', 0.48, 0.82, '#4ac0e8'], ['deserto', 'Deserto', 0.6, 0.55, '#f0c47a'], ['vulcao', 'Vulcão', 0.72, 0.3, '#e84a1a'], ['picos', 'Picos', 0.84, 0.55, '#d8e6f8'], ['grutas', 'Grutas', 0.9, 0.82, '#8ae8ff'], ['ceu', 'Castelo', 0.8, 0.1, '#ffd84a']];
+        ctx.fillStyle = '#4a9ae0'; ctx.fillRect(x, y, w, h);
+        for (let i = 0; i < 40; i++) { ctx.fillStyle = '#6ab0f0'; ctx.fillRect(x + ((i * 53) % w), y + ((i * 37) % h), 6, 1); }
+        // continente
+        ctx.fillStyle = '#c8b078'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h * 0.58, w * 0.49, h * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#9ac860'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h * 0.56, w * 0.46, h * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.setLineDash([2, 2]); ctx.beginPath();
+        NODES.forEach(([, , nx, ny], i) => { const px = x + nx * w, py = y + ny * h; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); ctx.setLineDash([]);
+        const cur = World.scr && World.scr.region;
+        NODES.forEach(([id, name, nx, ny, col], i) => {
+          const px = Math.round(x + nx * w), py = Math.round(y + ny * h), on = vis[id];
+          ctx.fillStyle = '#241a30'; ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = on ? col : '#6a6080'; ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+          if (P.flags['pedra' + (i + 1)]) { ctx.drawImage(UI.icon('sol'), px - 7, py - 7); }
+          Font.drawCentered(ctx, on ? name : '???', px, py + 10, '#fff', '#241a30');
+          if (cur === id && Math.floor(this.t / 15) % 2) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1; }
+        });
+        Font.draw(ctx, 'Luzaria', x + 4, y + 3, '#fff', '#241a30');
       },
       // ---- Equipar ----
       u_equipar() {

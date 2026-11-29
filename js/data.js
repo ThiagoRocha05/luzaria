@@ -76,6 +76,7 @@
   const MAT_ADJ = { couro: 'de Couro', bronze: 'de Bronze', prata: 'de Prata', ouro: 'de Ouro', cristal: 'de Cristal', sol: 'da Aurora' };
   const ELEM_SUFFIX = { fogo: 'das Chamas', agua: 'das Ondas', planta: 'das Folhas', sol: 'do Sol' };
   const WEAPON_TYPES = {
+    madeira: { name: 'Espada de Madeira', atk: 0.55, acc: 1.0, agi: 0, magic: 1.0, desc: 'Leve e simples.' },
     espada: { name: 'Espada', atk: 1.0, acc: 1.0, agi: 0, magic: 1.0, desc: 'Equilibrada.' },
     machado: { name: 'Machado', atk: 1.3, acc: 0.85, agi: -1, magic: 0.9, desc: 'Forte, mas erra às vezes.' },
     martelo: { name: 'Martelo', atk: 1.4, acc: 0.95, agi: -4, magic: 0.85, stun: 0.15, desc: 'Lento. Pode deixar tonto.' },
@@ -128,7 +129,7 @@
     const elems = ['fogo', 'agua', 'planta', null, null];
     if (region >= 4) elems.push('sol');
     const elem = (slot === 'arma' || rarity >= 2) ? elems[(Math.random() * elems.length) | 0] : null;
-    const types = Object.keys(WEAPON_TYPES);
+    const types = Object.keys(WEAPON_TYPES).filter(t => t !== 'madeira');
     const perk = rarity >= 3 ? Object.keys(PERKS)[(Math.random() * 6) | 0] : null;
     return makeEquip(slot, mat, { rarity, elem, perk, type: types[(Math.random() * types.length) | 0] });
   }
