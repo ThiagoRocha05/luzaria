@@ -16,10 +16,10 @@
 
   // Golpes (Lutar é o básico, usa o elemento da arma)
   const SKILLS = {
-    cipo: { name: 'Cipó', cost: 1, power: 16, elem: 'planta', lvl: 2, desc: 'Laça com cipós.' },
+    cipo: { name: 'Cipó', cost: 1, power: 14, elem: 'planta', lvl: 2, desc: 'Laça com cipós.' },
     cura: { name: 'Cura Suave', cost: 2, heal: 0.35, lvl: 3, desc: 'Recupera vida.' },
-    onda: { name: 'Onda', cost: 1, power: 16, elem: 'agua', lvl: 4, desc: 'Uma onda de água.' },
-    chama: { name: 'Chama', cost: 1, power: 16, elem: 'fogo', lvl: 6, desc: 'Uma bola de fogo.' },
+    onda: { name: 'Onda', cost: 1, power: 14, elem: 'agua', lvl: 4, desc: 'Uma onda de água.' },
+    chama: { name: 'Chama', cost: 1, power: 14, elem: 'fogo', lvl: 6, desc: 'Uma bola de fogo.' },
     giro: { name: 'Giro Duplo', cost: 2, power: 10, hits: 2, lvl: 8, desc: 'Dois golpes giratórios.' },
     coragem: { name: 'Coragem', cost: 2, buff: 'atk', lvl: 10, desc: 'Força +30% por 3 turnos.' },
     raio_sol: { name: 'Raio de Sol', cost: 3, power: 30, elem: 'sol', lvl: 99, desc: 'A luz das Pedras do Sol.' },
@@ -65,7 +65,7 @@
     const e = ENEMIES[type]; const lvl = lvlOverride || e.lvl;
     return {
       type, name: e.name, elem: e.elem, lvl, boss: !!e.boss, ai: e.ai.slice(),
-      maxhp: Math.round((16 + lvl * 7) * e.hp), atk: Math.round((5 + lvl * 2.1) * e.atk), def: Math.round((2 + lvl * 1.3) * e.def), agi: e.agi + lvl,
+      maxhp: Math.round((16 + lvl * 7) * e.hp * (e.boss ? 1.5 : 1)), atk: Math.round((5 + lvl * 2.1) * e.atk), def: Math.round((2 + lvl * 1.3) * e.def), agi: e.agi + lvl,
       xp: Math.round((5 + 2 * lvl) * (e.boss ? 10 : 1)), coins: Math.round((2 + lvl) * (e.boss ? 8 : 1)),
     };
   }

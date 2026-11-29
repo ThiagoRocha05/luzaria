@@ -175,7 +175,7 @@
     async playerPhase() {
       const P = Game.p, h = this.hero;
       h.defending = false;
-      if (this.turn > 1 || this.opts.first) h.stars = Math.min(5, h.stars + (this.turn > 1 ? 1 : 0));
+      if (this.turn > 1 && this.turn % 2 === 1) h.stars = Math.min(5, h.stars + 1);
       if (h.sleep > 0) {
         h.sleep--; if (h.sleep === 0 || Math.random() < 0.35) { h.sleep = 0; await this.say('Você acordou!'); }
         else { await this.say('Zzz... você está dormindo.'); return; }
@@ -308,7 +308,7 @@
       if (target.hp <= 0 && !target.dead) await this.defeatEnemy(target);
       // reações de chefe ao dano
       if (this.onHit) await this.onHit(target);
-      if (target.decoy && target.dead) await this.say('Era só um cogumelo de mentira!');
+      if (target.decoy && target.dead) { await this.say('Era de mentira! Ele soltou esporos em você!'); const d = Math.max(1, Math.round(this.st.maxhp * 0.08)); Game.p.hp = Math.max(1, Game.p.hp - d); this.num(this.heroPos().x, this.heroPos().y - 50, d, '#ff6a6a'); Audio.sfx('hit'); }
       const mult = Data.elemMult(s ? s.elem : st.elem, target.elem);
       if (mult > 1 && !target.decoy) await this.say('Foi super eficaz!');
       else if (mult < 1) await this.say('Não foi muito eficaz...');

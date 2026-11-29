@@ -22,7 +22,7 @@
       const s = { maxhp: b.maxhp + P.hearts * 5, atk: b.atk, def: b.def, agi: b.agi, elem: null, perks: {}, wtype: 'madeira', block: 0 };
       for (const k in P.equip) {
         const it = P.equip[k]; if (!it) continue;
-        s.atk += it.atk || 0; s.def += it.def || 0; s.agi += it.agi || 0; s.maxhp += it.hp || 0; s.block += it.block || 0;
+        s.atk += it.atk || 0; s.def += Math.round((it.def || 0) * 0.7); s.agi += it.agi || 0; s.maxhp += it.hp || 0; s.block += it.block || 0;
         if (it.perk) s.perks[it.perk] = true;
         if (k === 'arma') { s.elem = it.elem; s.wtype = it.type; }
       }
