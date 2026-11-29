@@ -1,0 +1,43 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="background:#2a2238;margin:0">
+<canvas id="screen" style="display:none"></canvas><canvas id="out" style="image-rendering:pixelated"></canvas>
+<script src="../js/font.js"></script><script src="../js/engine.js"></script><script src="../js/audio.js"></script><script src="../js/gfx.js"></script><script src="../js/hero.js"></script><script src="../js/creatures.js"></script>
+<script>
+// ?ids=a,b,c  &s=escala  &cols=n  &mood=1 (mostra humores da Chuvisca)
+const Q = new URLSearchParams(location.search);
+// sem ?s, usa escala 1 em largura 1600 para caber tudo numa captura 1600x1000
+const S = +(Q.get('s') || 1);
+const D = Creatures.defs;
+let ids = Q.get('ids') ? Q.get('ids').split(',') : Object.keys(D);
+const W = Math.floor(1600 / S), cols = +(Q.get('cols') || 0);
+// layout: cada criatura ocupa uma célula: [verde: b0 b1 b2 | m0 m1 (+retrato)] [azul: b0 m0]
+const cells = ids.map(id => {
+  const d = D[id];
+  const bw = d.w || 0, bh = d.h || 0, mw = d.map ? d.map.w : 0, mh = d.map ? d.map.h : 0;
+  const pw = d.portrait ? d.portrait.w : 0, ph = d.portrait ? d.portrait.h : 0;
+  const nb = d.shapes ? 3 : 0;
+  const moods = id === 'chuvisca' ? ['brava', 'triste', 'feliz'] : [null];
+  const greenW = 4 + (bw + 4) * nb * moods.length + (mw + 4) * 2 + (pw ? pw + 4 : 0);
+  const blueW = 4 + (bw ? bw + 4 : 0) + (mw ? mw + 4 : 0) + (pw ? pw + 4 : 0);
+  const h = Math.max(bh * (moods.length > 1 ? 1 : 1), mh, ph) + 14;
+  return { id, d, bw, bh, mw, mh, pw, ph, nb, moods, w: greenW + blueW, greenW, blueW, h };
+});
+// empacota em linhas
+let x = 0, y = 0, rowH = 0; const place = [];
+for (const c of cells) { if (x + c.w > W) { x = 0; y += rowH + 2; rowH = 0; } place.push([c, x, y]); x += c.w + 2; rowH = Math.max(rowH, c.h); }
+const H = y + rowH + 2;
+const cv = document.getElementById('out'); cv.width = W; cv.height = H; cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px';
+const o = cv.getContext('2d'); o.imageSmoothingEnabled = false;
+for (const [c, cx, cy] of place) {
+  o.fillStyle = '#6ab04c'; o.fillRect(cx, cy, c.greenW, c.h);
+  o.fillStyle = '#5a9ad8'; o.fillRect(cx + c.greenW, cy, c.blueW, c.h);
+  let px = cx + 4; const base = cy + c.h - 2;
+  for (const m of c.moods) for (let f = 0; f < c.nb; f++) { const im = Creatures.battle(c.id, f, m); o.drawImage(im, px, base - im.height); px += c.bw + 4; }
+  if (c.mw) for (let f = 0; f < 2; f++) { const im = Creatures.map(c.id, f); o.drawImage(im, px, base - im.height); px += c.mw + 4; }
+  if (c.pw) { const im = Creatures.portrait(c.id); o.drawImage(im, px, base - im.height); }
+  px = cx + c.greenW + 4;
+  if (c.bw) { const im = Creatures.battle(c.id, 0, c.moods[0]); o.drawImage(im, px, base - im.height); px += c.bw + 4; }
+  if (c.mw) { const im = Creatures.map(c.id, 0); o.drawImage(im, px, base - im.height); px += c.mw + 4; }
+  if (c.pw) { const im = Creatures.portrait(c.id); o.drawImage(im, px, base - im.height); }
+  Font.draw(o, c.d.name, cx + 3, cy + 2, '#fff', '#000');
+}
+</script></body></html>

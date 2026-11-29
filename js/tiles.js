@@ -1,0 +1,365 @@
+// Tiles procedurais por bioma. Cada tela (24x13) é "assada" num canvas; água, flores e grama animam ao vivo.
+(function () {
+  const TS = 16, COLS = 24, ROWS = 13;
+  const BIOMES = {
+    vale: { g: ['#2f6b3a', '#4a9a3c', '#78c24a', '#b4e46a'], p: ['#7a4a2c', '#a8743e', '#c8975a', '#e0bc80'], acc: ['#f2d14a', '#e86a8a', '#ffffff', '#9a7ae8'], tree: 'round', cliff: ['#5a3e2c', '#8a5a34', '#b07a48', '#3a2618'], water: ['#1e3a7a', '#2a62b8', '#4a9ae0', '#9ad8ff'], sky: ['#5aa8f0', '#e8f6ff'], amb: 'petal' },
+    floresta: { g: ['#1c3d32', '#2e6040', '#4d8a48', '#86b85a'], p: ['#4a3424', '#6a4a30', '#8a6440', '#a88058'], acc: ['#c84a5a', '#e6f27a', '#f0f0e0', '#8ac8f0'], tree: 'big', cliff: ['#3a3a2c', '#5a5440', '#7a7458', '#22201a'], water: ['#123a4a', '#1e5a6a', '#3a8a8a', '#8ad0c0'], sky: ['#2a5a50', '#a8d8a0'], amb: 'firefly' },
+    costa: { g: ['#3a7a4a', '#5aa45a', '#88c86a', '#bce48a'], p: ['#c8a060', '#e0c080', '#f0dca0', '#fff2c8'], acc: ['#f08aa0', '#ffffff', '#ffd84a', '#5ac8d8'], tree: 'palm', cliff: ['#7a6a5a', '#a8907a', '#c8b098', '#4a3a30'], water: ['#1a5a9a', '#2a8ac8', '#4ac0e8', '#b0f0ff'], sky: ['#4ab0f0', '#e0faff'], amb: 'bubble' },
+    deserto: { g: ['#a8643a', '#d89a58', '#f0c47a', '#fbe6a8'], p: ['#9a5a34', '#c07c48', '#d89a60', '#ecb878'], acc: ['#4a8a5a', '#3ac0c0', '#e85a5a', '#ffffff'], tree: 'cactus', cliff: ['#7a4a3a', '#a8603e', '#c8845a', '#4a2a20'], water: ['#1a6a8a', '#2a9ab8', '#4ac8d8', '#b0f8f0'], sky: ['#f08850', '#ffe8b0'], amb: 'sand' },
+    picos: { g: ['#7a8ab8', '#a8bce0', '#d8e6f8', '#ffffff'], p: ['#6a7aa0', '#8a9ac0', '#b0c0dc', '#d0dcf0'], acc: ['#6ac8e8', '#b0f0ff', '#e86a8a', '#ffffff'], tree: 'pine', cliff: ['#4a5a7a', '#6a7a9a', '#9aaac8', '#2a3450'], water: ['#3a6aa8', '#5a9ad8', '#8ac8f0', '#d8f4ff'], sky: ['#6080c0', '#e0ecff'], amb: 'snow' },
+    ceu: { g: ['#a8a0d8', '#c8c4ec', '#e4e4fa', '#ffffff'], p: ['#c8902a', '#e0b040', '#ffd84a', '#fff0a0'], acc: ['#ff9ac8', '#9ae8ff', '#ffe04a', '#ffffff'], tree: 'cloud', cliff: ['#7a74b0', '#9a94cc', '#c0bce4', '#4a447a'], water: ['#5a7ae0', '#7a9cf0', '#a8c4ff', '#e0ecff'], sky: ['#4a7ae0', '#bce0ff'], amb: 'sparkle' },
+    casa: { g: ['#6a4428', '#8a5a34', '#a8703e', '#c08a52'], p: ['#7a3a3a', '#a84a4a', '#c86a5a', '#e8907a'], acc: ['#f2d14a', '#e86a8a', '#ffffff', '#5ac8d8'], tree: 'round', cliff: ['#c8b090', '#e0cca8', '#f0e4c8', '#7a6448'], water: ['#1e3a7a', '#2a62b8', '#4a9ae0', '#9ad8ff'], sky: ['#000', '#000'], amb: null },
+    caverna: { g: ['#3a3450', '#4a4466', '#5a5478', '#6a6488'], p: ['#4a4060', '#5a5074', '#6a6088', '#7a709a'], acc: ['#8ae8ff', '#ff9ac8', '#ffe04a', '#ffffff'], tree: 'crystal', cliff: ['#2a2440', '#3e3658', '#5a5078', '#18142a'], water: ['#1a2a5a', '#2a4a8a', '#4a7ac0', '#8ac0f0'], sky: ['#000', '#000'], amb: 'sparkle' },
+  };
+  // variantes de masmorra herdam cores do bioma da região
+  BIOMES.masmorra_vale = Object.assign({}, BIOMES.caverna, { g: ['#4a5a3a', '#5a6a46', '#6a7a54', '#7a8a62'], cliff: ['#3a3a2a', '#5a5a40', '#7a7a58', '#22221a'] });
+  BIOMES.masmorra_floresta = Object.assign({}, BIOMES.caverna, { g: ['#2a3a2a', '#3a4a36', '#4a5a42', '#5a6a50'], cliff: ['#2a2a22', '#44443a', '#5e5e50', '#18180f'], acc: ['#e6f27a', '#c84a5a', '#ffffff', '#8ac8f0'] });
+
+  const SOLID = new Set(['#', 'T', '~', 'o', 'h', 'x', 'H', 'W', '%', 'Y', 'c', 'g']);
+  const isWaterLike = ch => ch === '~';
+
+  function hsh(x, y, s) { return hash(x, y, s); }
+  function px(ctx, c, x, y, w = 1, h = 1) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+
+  // ---- Chão ----
+  function drawGround(ctx, B, x, y, tx, ty, seed) {
+    const g = B.g;
+    px(ctx, g[1], x, y, TS, TS);
+    // manchas de variação
+    const v = hsh(tx, ty, seed);
+    if (v < 0.35) { px(ctx, g[2], x + ((v * 97) | 0) % 10, y + ((v * 53) | 0) % 10, 5, 3); px(ctx, g[2], x + ((v * 31) | 0) % 12 + 1, y + ((v * 71) | 0) % 9 + 3, 3, 2); }
+    else if (v > 0.8) { px(ctx, g[0], x + ((v * 97) | 0) % 12, y + ((v * 41) | 0) % 12, 3, 2); }
+    // tufos em "v"
+    const n = 1 + ((v * 7) | 0) % 3;
+    for (let i = 0; i < n; i++) {
+      const a = hsh(tx * 3 + i, ty * 7 - i, seed + 9);
+      const ox = x + 1 + ((a * 1000) | 0) % 13, oy = y + 2 + ((a * 7000) | 0) % 11;
+      px(ctx, g[3], ox, oy); px(ctx, g[3], ox + 2, oy); px(ctx, g[2], ox + 1, oy + 1); px(ctx, g[0], ox, oy + 1); px(ctx, g[0], ox + 2, oy + 1);
+    }
+  }
+  function drawPath(ctx, B, x, y, tx, ty, nb, seed) {
+    const p = B.p, g = B.g;
+    px(ctx, p[2], x, y, TS, TS);
+    for (let i = 0; i < 5; i++) { const a = hsh(tx * 5 + i, ty * 3, seed + 3); const ox = x + ((a * 1000) | 0) % 15, oy = y + ((a * 9000) | 0) % 15; px(ctx, i % 2 ? p[1] : p[3], ox, oy, i === 0 ? 2 : 1, 1); if (i === 0) px(ctx, p[0], ox, oy + 1, 2, 1); }
+    // bordas orgânicas contra o chão
+    const isP = ch => ch === ',' || ch === '=' || ch === 'D' || ch === '_' || ch === 'i';
+    const edges = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
+    for (const [, dx, dy] of edges) {
+      const ch = nb(dx, dy); if (isP(ch) || ch === '#' || ch === '~' || ch === 'H' || ch === 'W') continue;
+      for (let k = 0; k < TS; k++) {
+        const d = 1 + ((hsh(tx * 16 + k * (dy ? 1 : 0), ty * 16 + k * (dx ? 1 : 0), seed + 11) * 3) | 0);
+        if (dy) { const yy = dy < 0 ? y : y + TS - d; px(ctx, g[1], x + k, yy, 1, d); px(ctx, dy < 0 ? p[1] : p[3], x + k, dy < 0 ? y + d : y + TS - d - 1); }
+        else { const xx = dx < 0 ? x : x + TS - d; px(ctx, g[1], xx, y + k, d, 1); px(ctx, p[1], dx < 0 ? x + d : x + TS - d - 1, y + k); }
+      }
+    }
+  }
+  function drawSecondary(ctx, B, x, y, tx, ty, seed) { // ':' areia/neve/terra alternativa
+    const p = B.p; px(ctx, p[3], x, y, TS, TS);
+    for (let i = 0; i < 4; i++) { const a = hsh(tx * 9 + i, ty * 5, seed + 21); px(ctx, p[2], x + ((a * 1000) | 0) % 15, y + ((a * 7000) | 0) % 15); }
+  }
+  function drawCliff(ctx, B, x, y, tx, ty, nb, seed) {
+    const c = B.cliff, g = B.g;
+    const below = nb(0, 1), above = nb(0, -1);
+    if (below !== '#') {
+      // face frontal
+      px(ctx, c[1], x, y, TS, TS);
+      for (let k = 0; k < TS; k += 3) { const a = hsh(tx * 16 + k, ty, seed + 5); px(ctx, c[0], x + k + ((a * 2) | 0), y + 3, 1, TS - 6); px(ctx, c[2], x + k + 1, y + 2 + ((a * 4) | 0), 1, 4); }
+      px(ctx, c[3], x, y + TS - 2, TS, 2); // oclusão na base
+      if (above !== '#') { px(ctx, g[2], x, y, TS, 3); px(ctx, g[3], x, y, TS, 1); px(ctx, c[2], x, y + 3, TS, 1); }
+      else px(ctx, c[2], x, y, TS, 1);
+    } else {
+      // topo do penhasco (planalto)
+      px(ctx, g[1], x, y, TS, TS);
+      const a = hsh(tx, ty, seed + 7); if (a < 0.4) px(ctx, g[2], x + 3 + ((a * 30) | 0) % 8, y + 4, 4, 2);
+      if (above !== '#') { px(ctx, g[3], x, y, TS, 1); px(ctx, c[3], x, y - 0, TS, 0); }
+      if (nb(-1, 0) !== '#') { px(ctx, c[2], x, y, 2, TS); px(ctx, c[3], x, y, 1, TS); }
+      if (nb(1, 0) !== '#') { px(ctx, c[1], x + TS - 2, y, 2, TS); px(ctx, c[3], x + TS - 1, y, 1, TS); }
+      if (above !== '#') { px(ctx, c[0], x, y, TS, 1); }
+    }
+  }
+  function drawWater(ctx, B, x, y, tx, ty, nb, t) {
+    const w = B.water;
+    px(ctx, w[1], x, y, TS, TS);
+    const deep = nb(0, -1) === '~' && nb(0, 1) === '~' && nb(-1, 0) === '~' && nb(1, 0) === '~';
+    if (deep) { for (let yy = 0; yy < TS; yy += 2) for (let xx = (yy / 2) % 2; xx < TS; xx += 4) px(ctx, w[0], x + xx, y + yy + 1); }
+    // brilhos deslizando
+    for (let i = 0; i < 2; i++) {
+      const a = hsh(tx * 2 + i, ty, 77);
+      const ox = ((a * 16 + t * 6 + Math.sin(t * 2 + tx + i) * 2) % 20 + 20) % 20 - 3, oy = 3 + i * 7 + ((a * 5) | 0) % 3;
+      const len = 3 + ((a * 3) | 0);
+      for (let k = 0; k < len; k++) { const xx = ox + k; if (xx >= 0 && xx < TS) px(ctx, k === 0 || k === len - 1 ? w[2] : w[3], x + xx, y + oy); }
+    }
+    // margem com espuma
+    const land = ch => ch !== '~' && ch !== '=' && ch !== undefined && ch !== null;
+    const f = (Math.floor(t * 4 + tx + ty) % 4);
+    if (land(nb(0, -1))) { px(ctx, B.cliff[3], x, y, TS, 2); px(ctx, w[3], x, y + 2, TS, 1); for (let k = f; k < TS; k += 4) px(ctx, '#ffffff', x + k, y + 3); }
+    if (land(nb(0, 1))) { px(ctx, w[3], x, y + TS - 2, TS, 1); for (let k = (f + 2) % 4; k < TS; k += 4) px(ctx, '#ffffff', x + k, y + TS - 1); }
+    if (land(nb(-1, 0))) { px(ctx, w[3], x, y, 1, TS); px(ctx, w[2], x + 1, y, 1, TS); }
+    if (land(nb(1, 0))) { px(ctx, w[3], x + TS - 1, y, 1, TS); px(ctx, w[2], x + TS - 2, y, 1, TS); }
+  }
+  function drawBridge(ctx, B, x, y, nb) {
+    const vert = nb(0, -1) === '=' || nb(0, 1) === '=' || (nb(0, -1) !== '~' && nb(0, 1) !== '~' && nb(-1, 0) === '~');
+    const wood = ['#5a3418', '#8a5428', '#b0783c', '#d09a58'];
+    if (!vert) {
+      px(ctx, wood[0], x, y + 1, TS, 14);
+      for (let k = 0; k < TS; k += 4) { px(ctx, wood[2], x + k, y + 2, 3, 12); px(ctx, wood[3], x + k, y + 2, 3, 1); px(ctx, wood[1], x + k, y + 12, 3, 2); }
+      px(ctx, wood[0], x, y, TS, 1); px(ctx, '#3a2010', x, y + 15, TS, 1);
+    } else {
+      px(ctx, wood[0], x + 1, y, 14, TS);
+      for (let k = 0; k < TS; k += 4) { px(ctx, wood[2], x + 2, y + k, 12, 3); px(ctx, wood[3], x + 2, y + k, 12, 1); }
+      px(ctx, '#3a2010', x, y, 1, TS); px(ctx, '#3a2010', x + 15, y, 1, TS);
+    }
+  }
+  function drawRock(ctx, B, x, y) {
+    const c = B.cliff;
+    px(ctx, 'rgba(30,20,60,0.3)', x + 2, y + 11, 13, 4);
+    ctx.fillStyle = c[3]; ctx.fillRect(x + 3, y + 3, 10, 10); ctx.fillRect(x + 2, y + 5, 12, 7); ctx.fillRect(x + 4, y + 2, 8, 12);
+    px(ctx, c[1], x + 4, y + 4, 8, 8); px(ctx, c[1], x + 3, y + 6, 10, 5);
+    px(ctx, c[2], x + 4, y + 4, 5, 3); px(ctx, c[2], x + 3, y + 6, 2, 2); px(ctx, '#ffffff', x + 5, y + 4, 2, 1);
+    px(ctx, c[0], x + 8, y + 10, 5, 2);
+  }
+  function drawFence(ctx, B, x, y, nb) {
+    const w = ['#5a3418', '#8a5428', '#b0783c', '#e0b070'];
+    px(ctx, 'rgba(30,20,60,0.25)', x, y + 13, TS, 2);
+    px(ctx, w[0], x, y + 5, TS, 2); px(ctx, w[2], x, y + 4, TS, 1); px(ctx, w[0], x, y + 10, TS, 2); px(ctx, w[2], x, y + 9, TS, 1);
+    for (const ox of [2, 11]) { px(ctx, w[0], x + ox, y + 2, 4, 12); px(ctx, w[2], x + ox + 1, y + 3, 2, 10); px(ctx, w[3], x + ox + 1, y + 3, 1, 1); }
+  }
+  function drawThorn(ctx, B, x, y, tx, ty) {
+    const P = ['#3a1a4a', '#6a2a7a', '#9a4aaa', '#c87ad0'];
+    px(ctx, 'rgba(30,20,60,0.3)', x + 1, y + 12, 14, 3);
+    for (let i = 0; i < 7; i++) { const a = hsh(tx * 7 + i, ty, 3); const cx = x + 3 + ((a * 100) | 0) % 10, cy = y + 3 + ((a * 900) | 0) % 9; px(ctx, P[0], cx - 2, cy - 2, 5, 5); px(ctx, P[1], cx - 1, cy - 2, 4, 4); px(ctx, P[2], cx - 1, cy - 1, 2, 2); }
+    for (let i = 0; i < 6; i++) { const a = hsh(tx + i * 3, ty * 5, 8); px(ctx, P[3], x + ((a * 100) | 0) % 15, y + ((a * 700) | 0) % 13); }
+  }
+  function drawBush(ctx, B, x, y) {
+    const g = B.g;
+    px(ctx, 'rgba(30,20,60,0.3)', x + 1, y + 11, 14, 4);
+    ctx.fillStyle = g[0]; ctx.fillRect(x + 1, y + 4, 14, 10); ctx.fillRect(x + 3, y + 2, 10, 13);
+    px(ctx, g[1], x + 2, y + 4, 12, 8); px(ctx, g[1], x + 4, y + 3, 8, 10);
+    px(ctx, g[2], x + 3, y + 4, 6, 4); px(ctx, g[3], x + 4, y + 4, 2, 1); px(ctx, g[2], x + 9, y + 7, 3, 2);
+  }
+  function drawGap(ctx, B, x, y, nb) { // buraco
+    px(ctx, '#141018', x, y, TS, TS);
+    if (nb(0, -1) !== 'g') { px(ctx, B.cliff[1], x, y, TS, 4); px(ctx, B.cliff[0], x, y + 4, TS, 2); }
+  }
+  function drawIceFloor(ctx, B, x, y, tx, ty) {
+    px(ctx, '#a8dcf4', x, y, TS, TS); px(ctx, '#d8f4ff', x + 2, y + 2, 5, 1); px(ctx, '#d8f4ff', x + 9, y + 9, 4, 1); px(ctx, '#ffffff', x + 3, y + 2, 1, 1);
+    px(ctx, '#88c0e0', x, y + 15, TS, 1);
+  }
+  function drawFlowers(ctx, B, x, y, tx, ty, t) {
+    for (let i = 0; i < 3; i++) {
+      const a = hsh(tx * 4 + i, ty * 2, 13); const fx = x + 2 + ((a * 100) | 0) % 11, fy = y + 3 + ((a * 900) | 0) % 9;
+      const sway = Math.sin(t * 2 + tx + i) > 0.3 ? 1 : 0; const col = B.acc[((a * 10) | 0) % 2];
+      px(ctx, B.g[0], fx, fy + 2, 1, 2); px(ctx, col, fx - 1 + sway, fy, 3, 1); px(ctx, col, fx + sway, fy - 1, 1, 3); px(ctx, '#ffe860', fx + sway, fy, 1, 1);
+    }
+  }
+  function drawTallGrass(ctx, B, x, y, tx, ty, t) {
+    const g = B.g;
+    for (let i = 0; i < 4; i++) {
+      const cx = x + i * 4, sway = Math.sin(t * 2.2 + tx * 0.8 + ty * 0.5 + i * 1.3) > 0.45 ? 1 : 0;
+      const h = 10 + ((hsh(tx * 4 + i, ty, 4) * 4) | 0);
+      const top = y + 16 - h;
+      // folha em "v" larga: base escura, meio, brilho na ponta
+      px(ctx, g[0], cx, top + 4, 4, h - 4);
+      px(ctx, g[1], cx + sway, top + 2, 2, h - 5);
+      px(ctx, g[2], cx + 2 + sway, top + 1, 1, h - 6);
+      px(ctx, g[3], cx + 2 + sway, top, 1, 2);
+      px(ctx, g[2], cx + sway, top + 1, 1, 2);
+      px(ctx, g[0], cx + 3, top + 6, 1, h - 7);
+    }
+  }
+
+  // ---- Objetos altos (copas na camada de cima) ----
+  function treeCanvas(kind, B, v) {
+    const key = kind + B.g.join() + (v * 3 | 0);
+    if (treeCache[key]) return treeCache[key];
+    let S = [], w = 32, h = 44;
+    const R = Gfx.ramp;
+    const gr = [B.g[3], B.g[2], B.g[1], B.g[0], '#0e2018'];
+    const trunk = R(25, 40, 32);
+    if (kind === 'round' || kind === 'big') {
+      S.push({ t: 'r', x: 13, y: 28, w: 6, h: 14, ramp: trunk, z: 1 });
+      const blobs = kind === 'big' ? [[16, 14, 13, 11], [8, 20, 8, 7], [24, 20, 8, 7], [16, 24, 11, 6], [11, 10, 6, 6], [21, 9, 7, 6]] : [[16, 15, 12, 10], [9, 21, 7, 6], [23, 21, 7, 6], [16, 24, 10, 5]];
+      blobs.forEach((b, i) => S.push({ t: 'e', x: b[0], y: b[1], rx: b[2], ry: b[3], ramp: gr, z: 2 + (i === 0 ? 1 : 0) }));
+      if (kind === 'big' && v > 0.5) S.push({ t: 'e', x: 21, y: 15, rx: 2, ry: 2, solid: B.acc[0], z: 5 });
+    } else if (kind === 'pine') {
+      const pg = R(170, 30, 30);
+      S.push({ t: 'r', x: 14, y: 34, w: 4, h: 8, ramp: trunk, z: 1 });
+      [[16, 4, 26], [16, 12, 34], [16, 20, 42]].forEach(([cx, top, bot], i) => S.push({ t: 'p', pts: [[cx, top], [cx + 8 + i * 3, bot - 8], [cx - 8 - i * 3, bot - 8]], ramp: pg, z: 2 + i }));
+      S.push({ t: 'p', pts: [[16, 4], [20, 12], [12, 12]], solid: '#ffffff', z: 6 });
+      S.push({ t: 'r', x: 7, y: 26, w: 18, h: 2, solid: '#ffffff', z: 6 });
+    } else if (kind === 'palm') {
+      S.push({ t: 'p', pts: [[14, 42], [18, 42], [20, 14], [17, 14]], ramp: R(30, 45, 45), z: 1 });
+      const lf = R(110, 55, 42);
+      [[-1, 0.2], [1, -0.2], [-1, -0.5], [1, 0.5], [0, 0]].forEach(([d, r], i) => S.push({ t: 'e', x: 18 + d * 7, y: 13 + (i > 2 ? -3 : 0), rx: 9, ry: 3, rot: r + d * 0.3, ramp: lf, z: 3 }));
+      S.push({ t: 'e', x: 17, y: 16, rx: 2, ry: 2, ramp: R(30, 50, 35), z: 4 }); S.push({ t: 'e', x: 21, y: 16, rx: 2, ry: 2, ramp: R(30, 50, 35), z: 4 });
+    } else if (kind === 'cactus') {
+      const cg = R(120, 40, 40);
+      S.push({ t: 'r', x: 12, y: 16, w: 8, h: 26, r: 4, ramp: cg, z: 2 });
+      S.push({ t: 'r', x: 5, y: 22, w: 6, h: 12, r: 3, ramp: cg, z: 1 }); S.push({ t: 'r', x: 21, y: 18, w: 6, h: 12, r: 3, ramp: cg, z: 1 });
+      S.push({ t: 'r', x: 9, y: 30, w: 6, h: 4, ramp: cg, z: 1 }); S.push({ t: 'r', x: 17, y: 26, w: 6, h: 4, ramp: cg, z: 1 });
+      if (v > 0.5) S.push({ t: 'e', x: 16, y: 16, rx: 3, ry: 2, solid: '#ff8ab0', z: 5 });
+    } else if (kind === 'cloud') {
+      const cr = R(250, 40, 90);
+      [[16, 26, 12, 9], [8, 30, 7, 6], [24, 30, 7, 6], [16, 20, 7, 6]].forEach(b => S.push({ t: 'e', x: b[0], y: b[1], rx: b[2], ry: b[3], ramp: cr, z: 2 }));
+    } else if (kind === 'crystal') {
+      const cc = R(190, 75, 62);
+      S.push({ t: 'p', pts: [[16, 10], [22, 24], [16, 42], [10, 24]], ramp: cc, z: 2 }); S.push({ t: 'p', pts: [[8, 22], [12, 30], [8, 42], [4, 30]], ramp: R(300, 60, 65), z: 1 }); S.push({ t: 'p', pts: [[25, 20], [29, 30], [25, 42], [21, 30]], ramp: cc, z: 1 });
+    }
+    const c = Gfx.renderFigure(S, w, h, { outline: '#141820', innerLines: false });
+    treeCache[key] = c; return c;
+  }
+  const treeCache = {};
+
+  // ---- Casas (blocos contíguos de 'H') ----
+  function drawHouse(base, over, rect, B, seed, roofHue) {
+    const { x, y, w, h } = rect; // em tiles
+    const X = x * TS, Y = y * TS, W = w * TS, Hh = h * TS;
+    const R = Gfx.ramp;
+    const roof = R(roofHue, 55, 50), wall = B === BIOMES.deserto ? R(35, 45, 72) : B === BIOMES.picos ? R(210, 25, 85) : R(40, 35, 82), wood = R(25, 45, 35);
+    const wallH = Math.max(TS + 4, Math.round(Hh * 0.45));
+    const ctx = base.getContext('2d');
+    // parede
+    ctx.fillStyle = 'rgba(30,20,60,0.35)'; ctx.fillRect(X + 2, Y + Hh - 2, W, 4);
+    px(ctx, wall[4], X, Y + Hh - wallH, W, wallH); px(ctx, wall[2], X + 1, Y + Hh - wallH, W - 2, wallH - 1); px(ctx, wall[1], X + 1, Y + Hh - wallH, W - 2, 2);
+    for (let k = 0; k < W; k += 8) px(ctx, wall[3], X + k, Y + Hh - wallH + 3, 1, wallH - 4);
+    px(ctx, wood[2], X, Y + Hh - 3, W, 3); px(ctx, wood[4], X, Y + Hh - 1, W, 1);
+    // janelas
+    for (let tx = 0; tx < w; tx++) {
+      if (tx === Math.floor(w / 2)) continue;
+      const wx = X + tx * TS + 4, wy = Y + Hh - wallH + 5;
+      px(ctx, wood[4], wx - 1, wy - 1, 10, 9); px(ctx, '#6ac0f0', wx, wy, 8, 7); px(ctx, '#b0e8ff', wx, wy, 3, 3); px(ctx, wood[2], wx + 3, wy, 1, 7); px(ctx, wood[2], wx, wy + 3, 8, 1);
+      px(ctx, '#e86a8a', wx, wy + 8, 8, 2); px(ctx, '#78c24a', wx + 1, wy + 8, 1, 1); px(ctx, '#78c24a', wx + 5, wy + 8, 1, 1);
+    }
+    // telhado (desenhado na camada de cima e na base)
+    const roofH = Hh - wallH + 6;
+    const draw = c => {
+      const g = c.getContext('2d');
+      g.fillStyle = roof[4]; g.fillRect(X - 3, Y + 1, W + 6, roofH);
+      for (let r = 0; r < roofH - 2; r++) {
+        const inset = Math.max(0, Math.round((1 - r / (roofH * 0.35)) * 4));
+        g.fillStyle = r % 4 === 3 ? roof[3] : (r < roofH * 0.4 ? roof[1] : roof[2]);
+        g.fillRect(X - 2 + inset, Y + 2 + r, W + 4 - inset * 2, 1);
+      }
+      for (let k = 0; k < W + 4; k += 6) for (let r = 4; r < roofH - 3; r += 4) g.fillStyle = roof[3], g.fillRect(X - 2 + k + ((r / 4) % 2) * 3, Y + 2 + r, 1, 3);
+      g.fillStyle = roof[0]; g.fillRect(X, Y + 2, W, 1);
+      g.fillStyle = roof[4]; g.fillRect(X - 3, Y + roofH, W + 6, 1);
+      // chaminé
+      g.fillStyle = '#7a4a3a'; g.fillRect(X + W - 14, Y - 6, 7, 10); g.fillStyle = '#a8644a'; g.fillRect(X + W - 13, Y - 6, 5, 2);
+    };
+    draw(base); draw(over);
+  }
+
+  // ---- Bake de uma tela ----
+  function bake(screen) {
+    const B = BIOMES[screen.biome] || BIOMES.vale;
+    const map = screen.map;
+    const at = (x, y) => (y < 0 || y >= ROWS || x < 0 || x >= COLS) ? (map[Math.max(0, Math.min(ROWS - 1, y))] || '')[Math.max(0, Math.min(COLS - 1, x))] : map[y][x];
+    const base = Gfx.makeCanvas(COLS * TS, ROWS * TS), over = Gfx.makeCanvas(COLS * TS, ROWS * TS + 40);
+    const ctx = base.getContext('2d'), octx = over.getContext('2d');
+    const seed = screen.seed || 1;
+    const live = []; // tiles animados
+    const groundUnder = ch => ':'.includes(ch) ? 'sec' : 'g';
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+      const ch = at(tx, ty), x = tx * TS, y = ty * TS;
+      const nb = (dx, dy) => at(tx + dx, ty + dy);
+      // chão base
+      if (screen.biome === 'casa') { drawCasaFloor(ctx, B, x, y, tx, ty, ch, nb); continue; }
+      if (ch === ',' || ch === 'D') drawPath(ctx, B, x, y, tx, ty, nb, seed);
+      else if (ch === ':') drawSecondary(ctx, B, x, y, tx, ty, seed);
+      else drawGround(ctx, B, x, y, tx, ty, seed);
+      switch (ch) {
+        case '#': drawCliff(ctx, B, x, y, tx, ty, nb, seed); break;
+        case '~': live.push({ k: 'water', tx, ty }); break;
+        case '=': drawBridge(ctx, B, x, y, nb); break;
+        case 'o': drawRock(ctx, B, x, y); break;
+        case 'h': drawFence(ctx, B, x, y, nb); break;
+        case 'x': drawThorn(ctx, B, x, y, tx, ty); break;
+        case '%': drawBush(ctx, B, x, y); break;
+        case 'g': drawGap(ctx, B, x, y, nb); break;
+        case 'i': drawIceFloor(ctx, B, x, y, tx, ty); break;
+        case 'f': live.push({ k: 'flower', tx, ty }); break;
+        case '"': live.push({ k: 'grass', tx, ty }); break;
+        case 'c': px(ctx, B.water[1], x, y, TS, TS); live.push({ k: 'void', tx, ty }); break;
+        case 'T': case 'Y': {
+          const v = hsh(tx, ty, seed + 1);
+          const kind = ch === 'Y' ? 'cactus' : B.tree;
+          const tc = treeCanvas(kind, B, v);
+          px(ctx, 'rgba(30,20,60,0.3)', x - 3, y + 10, 22, 6);
+          // tronco na base, copa por cima
+          ctx.drawImage(tc, 0, 30, 32, 14, x - 8, y + 2, 32, 14);
+          octx.drawImage(tc, 0, 0, 32, 30, x - 8, y - 28 + 40, 32, 30);
+          break;
+        }
+      }
+    }
+    // casas
+    const seen = new Set();
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+      if (map[ty][tx] !== 'H' || seen.has(tx + ',' + ty)) continue;
+      let w = 0; while (tx + w < COLS && map[ty][tx + w] === 'H') w++;
+      let h = 0; while (ty + h < ROWS && map[ty + h][tx] === 'H') h++;
+      // inclui a fileira da porta (D) logo abaixo como parte da parede
+      for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) seen.add((tx + xx) + ',' + (ty + yy));
+      const hasDoor = ty + h < ROWS && map[ty + h].slice(tx, tx + w).includes('D');
+      const rect = { x: tx, y: ty, w, h: h + (hasDoor ? 0 : 0) };
+      const hue = (screen.roofs && screen.roofs.shift()) || [8, 200, 140, 30, 280][(tx * 7 + ty) % 5];
+      const overShift = Gfx.makeCanvas(over.width, over.height);
+      drawHouse(base, overShift, rect, B, seed, hue);
+      // copia telhado para a camada over (com deslocamento de 40)
+      octx.drawImage(overShift, 0, 0, over.width, over.height - 40, 0, 40, over.width, over.height - 40);
+      // porta
+      if (hasDoor) {
+        const dx = map[ty + h].indexOf('D', tx);
+        const X = dx * TS, Y = (ty + h) * TS - 14;
+        px(ctx, '#3a2010', X + 3, Y, 10, 14); px(ctx, '#7a4a28', X + 4, Y + 1, 8, 13); px(ctx, '#9a6234', X + 5, Y + 2, 2, 11); px(ctx, '#ffd84a', X + 10, Y + 7, 1, 2);
+      }
+    }
+    return { base, over, live, B };
+  }
+  function drawCasaFloor(ctx, B, x, y, tx, ty, ch, nb) {
+    if (ch === '#' || ch === 'W') {
+      const c = B.cliff;
+      px(ctx, c[1], x, y, TS, TS);
+      if (nb(0, 1) !== '#' && nb(0, 1) !== 'W') { px(ctx, c[2], x, y, TS, TS - 4); for (let k = 2; k < TS; k += 8) px(ctx, c[0], x + k, y + 2, 4, 6); px(ctx, '#7a5a3a', x, y + TS - 4, TS, 4); px(ctx, '#5a3a20', x, y + TS - 1, TS, 1); }
+      else { px(ctx, '#3a2a20', x, y, TS, TS); }
+      return;
+    }
+    // assoalho de madeira
+    const g = B.g;
+    px(ctx, g[1], x, y, TS, TS);
+    for (let k = 0; k < TS; k += 4) { px(ctx, g[2], x, y + k, TS, 3); px(ctx, g[0], x + ((tx * 5 + k) % 16), y + k, 1, 3); }
+    if (ch === ',') {
+      const r = c => c === ',';
+      px(ctx, B.p[2], x, y, TS, TS);
+      for (let k = 0; k < TS; k += 4) for (let j = (k / 4) % 2 * 2; j < TS; j += 4) px(ctx, B.p[1], x + j, y + k, 2, 2);
+      if (!r(nb(0, -1))) { px(ctx, B.p[0], x, y, TS, 2); px(ctx, '#f2d14a', x, y + 2, TS, 1); }
+      if (!r(nb(0, 1))) { px(ctx, B.p[0], x, y + TS - 2, TS, 2); px(ctx, '#f2d14a', x, y + TS - 3, TS, 1); }
+      if (!r(nb(-1, 0))) { px(ctx, B.p[0], x, y, 2, TS); px(ctx, '#f2d14a', x + 2, y, 1, TS); }
+      if (!r(nb(1, 0))) { px(ctx, B.p[0], x + TS - 2, y, 2, TS); px(ctx, '#f2d14a', x + TS - 3, y, 1, TS); }
+    }
+  }
+
+  // ---- Desenho por frame dos tiles animados ----
+  function drawLive(ctx, baked, screen, t, ox = 0, oy = 0) {
+    const B = baked.B, map = screen.map;
+    const at = (x, y) => (y < 0 || y >= ROWS || x < 0 || x >= COLS) ? map[Math.max(0, Math.min(ROWS - 1, y))][Math.max(0, Math.min(COLS - 1, x))] : map[y][x];
+    for (const L of baked.live) {
+      const x = L.tx * TS + ox, y = L.ty * TS + oy;
+      const nb = (dx, dy) => at(L.tx + dx, L.ty + dy);
+      if (L.k === 'water') drawWater(ctx, B, x, y, L.tx, L.ty, nb, t);
+      else if (L.k === 'flower') { ctx.drawImage(baked.base, L.tx * TS, L.ty * TS, TS, TS, x, y, TS, TS); drawFlowers(ctx, B, x, y, L.tx, L.ty, t); }
+      else if (L.k === 'grass') { ctx.drawImage(baked.base, L.tx * TS, L.ty * TS, TS, TS, x, y, TS, TS); drawTallGrass(ctx, B, x, y, L.tx, L.ty, t); }
+      else if (L.k === 'void') { px(ctx, B.sky[1], x, y, TS, TS); const a = hsh(L.tx, L.ty, 5); px(ctx, '#ffffff', x + ((a * 13 + t * 3) % 16 | 0), y + ((a * 97) | 0) % 14, 3, 1); }
+    }
+  }
+  // grama alta por cima dos pés da personagem
+  function drawGrassOver(ctx, screen, baked, t, ox = 0, oy = 0) {
+    const B = baked.B;
+    for (const L of baked.live) if (L.k === 'grass') {
+      const x = L.tx * TS + ox, y = L.ty * TS + oy;
+      drawTallGrass(ctx, B, x, y, L.tx, L.ty, t);
+    }
+  }
+
+  window.Tiles = { TS, COLS, ROWS, BIOMES, SOLID, bake, drawLive, drawGrassOver, treeCanvas };
+})();

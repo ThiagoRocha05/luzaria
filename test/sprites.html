@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><body style="background:#557;margin:0">
+<canvas id="screen" style="display:none"></canvas>
+<canvas id="out" width="400" height="200" style="image-rendering:pixelated;width:1600px;height:800px"></canvas>
+<script src="../js/font.js"></script><script src="../js/engine.js"></script><script src="../js/audio.js"></script><script src="../js/gfx.js"></script><script src="../js/hero.js"></script>
+<script>
+const o=document.getElementById('out').getContext('2d');o.imageSmoothingEnabled=false;
+o.fillStyle='#6ab04c';o.fillRect(0,0,400,200);
+const styles=Hero.HAIRSTYLES;
+const eqFull={arma:{type:'espada',mat:'ouro',elem:'fogo'},elmo:{mat:'prata'},peitoral:{mat:'ouro',elem:'sol'},braceletes:{mat:'bronze'},botas:{mat:'prata'},escudo:{mat:'cristal',elem:'agua'}};
+styles.forEach((s,i)=>{
+ const look={skin:i%4,hairColor:i,cloth:i,hair:s,eyes:i%4};
+ ['down','up','side'].forEach((d,j)=>{o.drawImage(Hero.mapSprite(look,{},d,0),4+i*20,4+j*26);o.drawImage(Hero.mapSprite(look,eqFull,d,1),4+i*20,84+j*26);});
+});
+const types=['espada','machado','martelo','lanca','varinha'];
+types.forEach((t,i)=>{const look={skin:1,hairColor:i,cloth:i+2,hair:styles[i]};const eq=Object.assign({},eqFull,{arma:{type:t,mat:['bronze','prata','ouro','cristal','sol'][i],elem:['fogo','agua','planta','sol',null][i]}});
+ o.drawImage(Hero.battleSprite(look,i%2?eq:{arma:eq.arma}, i==2?'attack':'idle'),150+i*50,10);});
+Font.draw(o,'Olá! Ação, coração, Pipoca é pão? ÁÉÍ ç',150,80,'#fff','#000');
+</script></body></html>

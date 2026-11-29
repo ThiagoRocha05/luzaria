@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><canvas id="screen" style="display:none"></canvas><canvas id="o" width="64" height="64"></canvas>
+<script src="../js/font.js"></script><script src="../js/engine.js"></script><script src="../js/audio.js"></script><script src="../js/gfx.js"></script><script src="../js/creatures.js"></script>
+<script>const o=document.getElementById('o').getContext('2d');o.imageSmoothingEnabled=false;
+const g=o.createLinearGradient(0,0,0,64);g.addColorStop(0,'#4a7ae0');g.addColorStop(1,'#ffd6a0');o.fillStyle=g;o.fillRect(0,0,64,64);
+o.fillStyle='#fff2a0';o.beginPath();o.arc(46,16,9,0,7);o.fill();o.fillStyle='#4a9a3c';o.fillRect(0,50,64,14);
+const p=Creatures.battle('pipoca',0);o.drawImage(p,32-p.width/2,54-p.height);
+window.done=document.getElementById('o').toDataURL();</script></body></html>
