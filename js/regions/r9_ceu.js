@@ -72,7 +72,7 @@
         ',,,,,,....,====,..,,,,,,',
         '......~~~~,====,......f.',
         '~~~..."~~~~~~~~~~~..~~~~',
-        '~~.""""".~~~~~~~~..$..~~',
+        '~~$""""".~~~~~~~~..$..~~',
         '~~~""".T~~~~~~~~~~...T~~',
         '~~~~..~~~~~~~~~~~~~~~~~~',
         '~~~~~~~~~~~~~~~~~~~~~~~~',
@@ -167,7 +167,7 @@
         '~~~~~~~~~~~~~~~~~~~~~~~~',
         '~~~~~~~~~~~~~~~~~T.$.~~~',
         '~~T.f.~~~~~~~~~~~....~~~',
-        '~~....~~~~~~~~~~~~~I~~~~',
+        '~~.$..~~~~~~~~~~~~~I~~~~',
         '~~..f.wwwww..~~~~.h.~~~~',
         '~~~...~~~~~.......,..~~~',
         '~~~..f~~~~~...,,,,,..~~~',
@@ -254,7 +254,7 @@
     if (G.flag('nuvenzinha_corajosa')) return;
     if (!G.flag('quest_fitas')) {
       await S('Shhh! Fala baixinho! A Rainha Chuvisca pode ouvir!');
-      await S('Eu morro de medo dela. E o vento levou minhas fitinhas.');
+      await S('Eu tenho muito medo dela. E o vento levou minhas fitinhas.');
       const c = await G.choice('Ajudar a Nuvenzinha a achar 3 fitinhas?', [{ label: 'Eu ajudo!', icon: 'coracao', hue: 330 }, { label: 'Agora não', icon: 'fugir', hue: 215 }]);
       if (c !== 0) { await S('Tá... eu fico escondidinha aqui.'); return; }
       G.set('quest_fitas'); G.kind(1);
@@ -424,7 +424,7 @@
         'ccccccccccc,cccccccccccc',
       ],
       at: { '5,2': { big: true, loot: 'chave_grande', flag: 'chest:castelo:chave_grande' }, '14,8': { blockOnly: true } },
-      enemies: [{ type: 'nimbo_guarda', x: 17, y: 10, lvl: 47 }, { type: 'gotinha_brava', x: 7, y: 4, lvl: 47 }],
+      enemies: [{ type: 'nimbo_guarda', x: 17, y: 10, lvl: 47 }, { type: 'gotinha_brava', x: 14, y: 10, lvl: 47 }],
       puzzle: (G, w) => litAll(w) && platesOn(w),
       onEnter: async G => {
         if (G.flag('solved:castelo:0,-2')) { open(G, [[5, 3]]); setLit(G.world); return; }
@@ -521,7 +521,7 @@
 
   // ================= Batalha final: Rainha Chuvisca (3 fases) =================
   const wait = s => new Promise(r => Tween.wait(s, r));
-  const BOTOES = sc => sc.phase3 ? ['conversar', 'abracar', 'defender', 'mochila'] : ['lutar', 'golpes', 'mochila', 'defender'];
+  const BOTOES = sc => sc.phase3 ? ['conversar', 'abracar', 'mochila', 'defender'] : ['lutar', 'golpes', 'mochila', 'defender'];
   const PISO1 = 0.5, PISO2 = 0.2; // vida mínima de cada fase (fração)
 
   // amigos que podem aparecer no Coração de Herói (ordem de prioridade)

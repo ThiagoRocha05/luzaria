@@ -195,8 +195,8 @@
       return false;
     },
     run(fn) {
-      this.busy = true;
-      return Promise.resolve().then(() => fn(API, this)).catch(e => console.error(e)).finally(() => { this.busy = false; });
+      this.busy = true; this.scripts = (this.scripts || 0) + 1;
+      return Promise.resolve().then(() => fn(API, this)).catch(e => console.error(e)).finally(() => { this.scripts--; if (this.scripts <= 0) { this.scripts = 0; this.busy = false; } });
     },
     update() {
       if (!this.scr) return;
@@ -548,7 +548,7 @@
       const step = () => {
         this.fade.t += 1;
         if (this.fade.t === 12) { this.load(id, x, y, dir); }
-        if (this.fade.t >= 24) { this.fade = null; this.busy = false; return; }
+        if (this.fade.t >= 24) { this.fade = null; this.busy = (this.scripts || 0) > 0; return; }
         requestAnimationFrame(step);
       };
       requestAnimationFrame(step);

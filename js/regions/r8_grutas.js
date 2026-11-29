@@ -428,7 +428,7 @@
         '10,10': { item: 'cristal' },
       },
       enemies: [{ type: 'aranha_cristal', x: 3, y: 3, lvl: 39 }, { type: 'vagalume_azul', x: 16, y: 2, lvl: 39 }, { type: 'golenzinho', x: 21, y: 4, lvl: 40 }, { type: 'toupeira_cristal', x: 20, y: 10, lvl: 39 }],
-      npcs: [vagalume('vaga_b', 12, 10, 'Bzzz! Eu só queria ver o gelo brilhar. Vou pra casa!')],
+      npcs: [vagalume('vaga_b', 9, 10, 'Bzzz! Eu só queria ver o gelo brilhar. Vou pra casa!')],
       onEnter: async G => {
         if (G.flag('lago_visto')) return;
         G.set('lago_visto');
