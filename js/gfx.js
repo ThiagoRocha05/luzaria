@@ -39,7 +39,18 @@
 
   function insideShape(s, px, py) {
     // retorna {nx,ny,nz} se dentro, senão null
+    if (s.ymax != null && py > s.ymax) return null;
+    if (s.ymin != null && py < s.ymin) return null;
     switch (s.t) {
+      case 'l': { // segmento com espessura (cilindro): x1,y1,x2,y2,w
+        const dx = s.x2 - s.x1, dy = s.y2 - s.y1, len2 = dx * dx + dy * dy || 1;
+        let t = ((px - s.x1) * dx + (py - s.y1) * dy) / len2; t = Math.max(0, Math.min(1, t));
+        const qx = s.x1 + dx * t - px, qy = s.y1 + dy * t - py, r = s.w / 2;
+        if (qx * qx + qy * qy > r * r) return null;
+        const len = Math.sqrt(len2), nxp = -dy / len, nyp = dx / len;
+        const side = Math.max(-1, Math.min(1, ((px - s.x1) * nxp + (py - s.y1) * nyp) / r));
+        return { nx: nxp * side, ny: nyp * side, nz: Math.sqrt(Math.max(0.05, 1 - side * side)) };
+      }
       case 'e': { // elipse/elipsoide: x,y centro, rx, ry, rot opcional
         let dx = px - s.x, dy = py - s.y;
         if (s.rot) { const c = Math.cos(-s.rot), si = Math.sin(-s.rot); const tx = dx * c - dy * si; dy = dx * si + dy * c; dx = tx; }

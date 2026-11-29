@@ -175,7 +175,7 @@
     return {
       base: { K: OUT, a: skin[1], b: skin[2], c: skin[3], e: EYES[look.eyes || 0], w: '#ffffff', r: '#e88a8a',
         1: cloth[1], 2: cloth[2], 3: cloth[3], m: bootMat[2], n: bootMat[3] },
-      hair: { k: hair[4], h: hair[1], i: hair[2], j: hair[3], g: cloth[1] },
+      hair: { k: hair[4], h: hair[1], i: hair[2], j: hair[3], g: cloth[1], s0: hair[0] },
       metal: m => { const r = MATERIALS[m].ramp; return { x: r[0], y: r[2], z: r[3], q: r[4], g: '#e86a8a', p: '#7a4a28' }; },
     };
   }
@@ -209,107 +209,277 @@
     const wtype = w ? w.type : 'madeira';
     const wmap = w && wtype !== 'madeira' ? Object.assign(metal('arma'), { g: ELEM_GEM[w.elem || 'null'] }) : { p: '#9a6a3a', q: '#5a3a1a' };
     upper(weaponRows(wtype, dir), wmap);
+    refineMap(x, P, dir);
     cache[key] = c;
     return c;
   }
+  // Acabamento do sprite do mapa: contorno seletivo (lado da luz usa um tom escuro da cor vizinha,
+  // lado da sombra mantém o contorno escuro) e brilho de 2-3 px no cabelo.
+  const OUTRGB = [0x24, 0x1a, 0x30];
+  function refineMap(x, P, dir) {
+    const img = x.getImageData(0, 0, 16, 24), d = img.data;
+    const at = (i, j) => (i < 0 || j < 0 || i > 15 || j > 23) ? -1 : (j * 16 + i) * 4;
+    const isOut = o => o >= 0 && d[o + 3] && d[o] === OUTRGB[0] && d[o + 1] === OUTRGB[1] && d[o + 2] === OUTRGB[2];
+    const empty = o => o < 0 || !d[o + 3];
+    const src = new Uint8ClampedArray(d);
+    for (let j = 0; j < 24; j++) for (let i = 0; i < 16; i++) {
+      const o = at(i, j); if (!isOut(o)) continue;
+      // só contorno externo voltado para cima/esquerda (luz)
+      let lit = null;
+      if (empty(at(i, j - 1)) && !empty(at(i, j + 1)) && !isOut(at(i, j + 1))) lit = at(i, j + 1);
+      else if (empty(at(i - 1, j)) && !empty(at(i + 1, j)) && !isOut(at(i + 1, j))) lit = at(i + 1, j);
+      if (lit == null || j > 17) continue;
+      d[o] = src[lit] * 0.5; d[o + 1] = src[lit + 1] * 0.45; d[o + 2] = Math.min(255, src[lit + 2] * 0.55 + 18);
+    }
+    // brilho no cabelo: primeiros pixels de tom 'h' das linhas 2-4, lado esquerdo
+    const hl = Gfx.rgb(P.hair.h), shine = Gfx.rgb(P.hair.s0);
+    if (dir !== 'up') {
+      let n = 0;
+      for (let j = 1; j < 6 && n < 3; j++) for (let i = 3; i < 9 && n < 3; i++) {
+        const o = at(i, j); if (d[o + 3] && d[o] === hl[0] && d[o + 1] === hl[1] && d[o + 2] === hl[2] && !empty(at(i, j + 1))) { d[o] = shine[0]; d[o + 1] = shine[1]; d[o + 2] = shine[2]; n++; if (n === 2) j++; }
+      }
+    }
+    x.putImageData(img, 0, 0);
+  }
   function equipKey(e) { const o = {}; for (const k in e) if (e[k]) o[k] = [e[k].mat, e[k].type, e[k].elem]; return o; }
 
-  // ---------- Figura de batalha (de costas, 48x56) ----------
-  function battleSprite(look, equip, pose = 'idle') {
-    const key = 'b' + JSON.stringify([look, equipKey(equip), pose]);
+  // ---------- Figura de batalha (de costas, 76x92) ----------
+  // Proporção ~4,5 cabeças: cabeça pequena, ombros, cintura, saia ou calça, botas.
+  // Construída em coordenadas-base (pés em y=77) e deslocada 13px para baixo para caber a arma erguida.
+  const BW = 76, BH = 92, BOY = 13;
+  const WOOD = R(30, 42, 40), GOLD = R(45, 85, 55);
+  function shiftShapes(S, dy) {
+    for (const s of S) {
+      if (s.y != null) s.y += dy;
+      if (s.y1 != null) { s.y1 += dy; s.y2 += dy; }
+      if (s.pts) s.pts = s.pts.map(p => [p[0], p[1] + dy]);
+      if (s.ymax != null) s.ymax += dy;
+      if (s.ymin != null) s.ymin += dy;
+    }
+  }
+  const GIRL_HAIR = ['longo', 'rabo', 'trancas', 'coque', 'curto'];
+  function battleSprite(look, equip, pose = 'idle', gender) {
+    gender = gender || (GIRL_HAIR.includes(look.hair) ? 'menina' : 'menino');
+    const key = 'b2' + JSON.stringify([look, equipKey(equip), pose, gender]);
     if (cache[key]) return cache[key];
     const skin = SKINS[look.skin] || SKINS[0];
     const hc = HAIRS[look.hairColor] || HAIRS[0], cc = CLOTHS[look.cloth] || CLOTHS[0];
-    const hair = R(hc.h, hc.s, hc.l), cloth = R(cc.h, cc.s, cc.l), skinR = [skin[0], skin[1], skin[2], skin[3], skin[4]];
-    const mat = s => MATERIALS[equip[s].mat].ramp;
-    const boot = equip.botas ? mat('botas') : R(25, 35, 32);
-    const S = [];
-    const lift = pose === 'attack' ? -2 : pose === 'hurt' ? 2 : 0;
-    // pernas e botas
-    S.push({ t: 'r', x: 17, y: 44, w: 6, h: 10, r: 2, ramp: skinR, z: 1 });
-    S.push({ t: 'r', x: 25, y: 44, w: 6, h: 10, r: 2, ramp: skinR, z: 1 });
-    S.push({ t: 'r', x: 16, y: 49, w: 8, h: 7, r: 2, ramp: boot, z: 2 });
-    S.push({ t: 'r', x: 24, y: 49, w: 8, h: 7, r: 2, ramp: boot, z: 2 });
-    // tronco (túnica com saia)
-    S.push({ t: 'r', x: 14, y: 27 + lift, w: 20, h: 18, r: 4, ramp: cloth, z: 3 });
-    S.push({ t: 'p', pts: [[13, 40], [35, 40], [37, 49], [11, 49]], ramp: cloth, z: 3 });
-    // braços
-    const armUp = pose === 'attack';
-    S.push({ t: 'e', x: 11, y: 37 + lift, rx: 4, ry: 9, ramp: skinR, z: 4 });
-    S.push({ t: 'e', x: 37, y: armUp ? 30 : 37 + lift, rx: 4, ry: 9, rot: armUp ? -0.6 : 0, ramp: skinR, z: 4 });
-    S.push({ t: 'e', x: 12, y: 31 + lift, rx: 5, ry: 5, ramp: cloth, z: 5 });
-    S.push({ t: 'e', x: 36, y: 31 + lift, rx: 5, ry: 5, ramp: cloth, z: 5 });
-    // cabeça
-    S.push({ t: 'r', x: 20, y: 22 + lift, w: 8, h: 7, ramp: skinR, z: 6 });
-    S.push({ t: 'e', x: 24, y: 16 + lift, rx: 11, ry: 10, ramp: skinR, z: 7 });
-    S.push({ t: 'e', x: 13, y: 18 + lift, rx: 2, ry: 3, ramp: skinR, z: 7 }); // orelha
-    S.push({ t: 'e', x: 35, y: 18 + lift, rx: 2, ry: 3, ramp: skinR, z: 7 });
-    // cabelo
-    const hz = 9, hl = lift;
-    S.push({ t: 'e', x: 24, y: 14 + hl, rx: 12, ry: 10, ramp: hair, z: hz });
-    // mechas: linhas escuras e brilho
-    for (const [dx, a] of [[-6, -0.35], [-2, -0.1], [3, 0.12], [7, 0.4]]) S.push({ t: 'p', pts: [[24 + dx, 6 + hl], [25 + dx, 6 + hl], [24 + dx + a * 14, 22 + hl], [23 + dx + a * 14, 22 + hl]], solid: hair[3], z: hz + 3, noInner: true, noOutline: true });
-    S.push({ t: 'e', x: 19, y: 9 + hl, rx: 5, ry: 2, solid: hair[0], z: hz + 3.5, rot: -0.3, noOutline: true });
-    switch (look.hair) {
-      case 'longo': S.push({ t: 'r', x: 13, y: 14 + hl, w: 22, h: 26, r: 7, round: true, ramp: hair, z: hz + 1 }); break;
-      case 'rabo': S.push({ t: 'e', x: 24, y: 33 + hl, rx: 4, ry: 10, ramp: hair, z: hz + 1 }); S.push({ t: 'e', x: 24, y: 23 + hl, rx: 3, ry: 2, ramp: cloth, z: hz + 2 }); break;
-      case 'curto': S.push({ t: 'e', x: 24, y: 18 + hl, rx: 13, ry: 11, ramp: hair, z: hz + 1 }); break;
-      case 'trancas':
-        for (let i = 0; i < 5; i++) { S.push({ t: 'e', x: 14, y: 24 + i * 4 + hl, rx: 3, ry: 3, ramp: hair, z: hz + 1 }); S.push({ t: 'e', x: 34, y: 24 + i * 4 + hl, rx: 3, ry: 3, ramp: hair, z: hz + 1 }); }
-        S.push({ t: 'e', x: 14, y: 44 + hl, rx: 2, ry: 2, ramp: cloth, z: hz + 2 }); S.push({ t: 'e', x: 34, y: 44 + hl, rx: 2, ry: 2, ramp: cloth, z: hz + 2 }); break;
-      case 'espetado':
-        S.push({ t: 'p', pts: [[12, 14], [16, 1], [20, 9], [24, -1], [28, 9], [32, 1], [36, 14], [24, 24]].map(p => [p[0], p[1] + hl + 2]), ramp: hair, z: hz + 1 }); break;
-      case 'coque': S.push({ t: 'e', x: 24, y: 4 + hl, rx: 6, ry: 5, ramp: hair, z: hz + 1 }); S.push({ t: 'r', x: 20, y: 8 + hl, w: 8, h: 2, solid: cloth[1], z: hz + 2 }); break;
-      default: break; // curtinho: só a calota
+    const hair = R(hc.h, hc.s, hc.l), hairB = hair.slice();
+    const cloth = R(cc.h, cc.s, cc.l), cloth2 = R(cc.h, Math.min(95, cc.s + 6), Math.max(20, cc.l - 13));
+    const skinR = [skin[0], skin[1], skin[2], skin[3], skin[4]];
+    const pants = R(228, 30, 34), leather = R(26, 42, 34);
+    const mat = s => MATERIALS[equip[s].mat].ramp.slice();
+    const gemOf = s => ELEM_GEM[(equip[s] && equip[s].elem) || 'null'];
+    const shiny = s => equip[s] && (equip[s].mat === 'cristal' || equip[s].mat === 'sol');
+    const fancy = s => equip[s] && ['ouro', 'cristal', 'sol'].includes(equip[s].mat);
+    const boot = equip.botas ? mat('botas') : R(24, 38, 34);
+    const S = [], add = o => (S.push(o), o);
+    const line = (x1, y1, x2, y2, col, z, w = 1.2) => add({ t: 'l', x1, y1, x2, y2, w, solid: col, z, noInner: true, noOutline: true });
+    const dot = (x, y, col, z) => add({ t: 'r', x: Math.round(x), y: Math.round(y), w: 1, h: 1, solid: col, z, noInner: true, noOutline: true });
+    const L = pose === 'attack' ? -2 : pose === 'hurt' ? 2 : 0; // tronco
+    const cx = 30;
+
+    // ---- pernas e botas (não se mexem) ----
+    if (gender === 'menina') {
+      add({ t: 'r', x: cx - 7, y: 55, w: 5, h: 10, r: 2, ramp: skinR, z: 1 });
+      add({ t: 'r', x: cx + 2, y: 55, w: 5, h: 10, r: 2, ramp: skinR, z: 1 });
+    } else {
+      add({ t: 'p', pts: [[cx - 8.5, 46 + L], [cx + 0.5, 46 + L], [cx - 0.5, 66], [cx - 8, 66]], ramp: pants, z: 1.5 });
+      add({ t: 'p', pts: [[cx - 0.5, 46 + L], [cx + 8.5, 46 + L], [cx + 8, 66], [cx + 0.5, 66]], ramp: pants, z: 1.5 });
+      line(cx, 48 + L, cx, 64, pants[4], 1.6);
     }
-    // armadura
+    const bootB = boot.slice();
+    for (const bx of [cx - 9, cx + 1]) {
+      add({ t: 'r', x: bx, y: 63, w: 8, h: 14, r: 2.5, ramp: boot, z: 2 });
+      add({ t: 'r', x: bx - 0.5, y: 62, w: 9, h: 3.5, r: 1.5, ramp: bootB, z: 2.5 });
+      line(bx + 1, 75.5, bx + 7, 75.5, boot[4], 2.1, 1.4); // sola
+      if (equip.botas && equip.botas.mat !== 'couro') {
+        add({ t: 'e', x: bx + 4, y: 63.5, rx: 4.2, ry: 2.8, ramp: bootB.slice(), z: 2.7 });
+        dot(bx + 3, 62.5, boot[0], 2.8);
+      } else line(bx + 2, 68, bx + 6, 68, boot[3], 2.1, 1); // costura do couro
+      if (shiny('botas')) dot(bx + 2, 66, '#ffffff', 2.9);
+    }
+
+    // ---- tronco ----
+    add({ t: 'p', pts: [[cx - 11, 28], [cx + 11, 28], [cx + 13, 33], [cx + 8.5, 46], [cx - 8.5, 46], [cx - 13, 33]].map(p => [p[0], p[1] + L]), ramp: cloth, z: 3 });
+    add({ t: 'e', x: cx - 11, y: 32 + L, rx: 4.5, ry: 4.5, ramp: cloth, z: 3 });
+    add({ t: 'e', x: cx + 11, y: 32 + L, rx: 4.5, ry: 4.5, ramp: cloth, z: 3 });
+    line(cx - 4, 33 + L, cx - 3, 42 + L, cloth[3], 3.1); line(cx + 5, 34 + L, cx + 4, 42 + L, cloth[3], 3.1); // dobras
+    add({ t: 'e', x: cx, y: 28.5 + L, rx: 5, ry: 2, ramp: cloth2, z: 3.6 }); // gola
+    if (gender === 'menina') {
+      add({ t: 'p', pts: [[cx - 8.5, 45], [cx + 8.5, 45], [cx + 13.5, 58], [cx - 13.5, 58]].map(p => [p[0], p[1] + L]), ramp: cloth2, z: 3.2 });
+      add({ t: 'p', pts: [[cx - 12.6, 55.5], [cx + 12.6, 55.5], [cx + 13.5, 58], [cx - 13.5, 58]].map(p => [p[0], p[1] + L]), ramp: cloth.slice(), z: 3.3 });
+      line(cx - 3, 47 + L, cx - 5, 55 + L, cloth2[3], 3.4); line(cx + 3, 47 + L, cx + 5, 55 + L, cloth2[3], 3.4);
+      line(cx - 8, 48 + L, cx - 10.5, 55 + L, cloth2[1], 3.4);
+    } else {
+      add({ t: 'p', pts: [[cx - 8.5, 45], [cx + 8.5, 45], [cx + 10, 50], [cx - 10, 50]].map(p => [p[0], p[1] + L]), ramp: cloth, z: 3 });
+    }
+    add({ t: 'r', x: cx - 9, y: 43.5 + L, w: 18, h: 3, ramp: leather, z: 4 }); // cinto
+    add({ t: 'r', x: cx + 4, y: 45 + L, w: 4, h: 4, r: 1, ramp: leather.slice(), z: 4.5 }); // bolsinha
+
+    // ---- braços ----
+    const arm = side => {
+      const sx = cx + side * 12, sy = 30 + L;
+      let ex, ey;
+      if (side > 0 && pose === 'attack') { ex = cx + 19.5; ey = 20 + L; }
+      else if (pose === 'hurt') { ex = cx + side * 18.5; ey = 46 + L; }
+      else { ex = cx + side * 15.5; ey = 50 + L; }
+      const mx = sx + (ex - sx) * 0.45, my = sy + (ey - sy) * 0.45;
+      add({ t: 'l', x1: sx, y1: sy, x2: mx, y2: my, w: 6.5, ramp: cloth, z: 2.4 });
+      add({ t: 'l', x1: mx, y1: my, x2: ex, y2: ey, w: 4.6, ramp: skinR, z: 2 });
+      add({ t: 'e', x: ex, y: ey + 0.5, rx: 2.8, ry: 3, ramp: skinR, z: 2.2 });
+      return { mx, my, ex, ey };
+    };
+    const armL = arm(-1), armR = arm(1);
+
+    // ---- cabeça ----
+    add({ t: 'r', x: cx - 3, y: 22 + L, w: 6, h: 7, ramp: skinR, z: 2.8 });
+    add({ t: 'e', x: cx, y: 16 + L, rx: 8.5, ry: 9, ramp: skinR, z: 5 });
+    add({ t: 'e', x: cx - 8.6, y: 17 + L, rx: 1.8, ry: 2.6, ramp: skinR, z: 4.9 });
+    add({ t: 'e', x: cx + 8.6, y: 17 + L, rx: 1.8, ry: 2.6, ramp: skinR, z: 4.9 });
+
+    // ---- cabelo ----
+    const hy = L;
+    add({ t: 'e', x: cx, y: 14.5 + hy, rx: 9.6, ry: 9.6, ramp: hair, z: 9 });
+    const strands = [];
+    const st = (x1, y1, x2, y2) => strands.push([x1, y1 + hy, x2, y2 + hy]);
+    st(cx - 2, 7, cx - 6, 21); st(cx + 1, 6.5, cx + 1.5, 22); st(cx + 3.5, 7, cx + 7, 20);
+    const hairStyle = equip.elmo && (look.hair === 'espetado' || look.hair === 'coque') ? 'curtinho' : look.hair;
+    switch (hairStyle) {
+      case 'longo':
+        add({ t: 'p', pts: [[cx - 9.5, 14], [cx + 9.5, 14], [cx + 11, 28], [cx + 10.5, 40], [cx + 8, 44], [cx + 5.5, 41], [cx + 3, 45], [cx, 42], [cx - 3, 45], [cx - 5.5, 41], [cx - 8, 44], [cx - 10.5, 40], [cx - 11, 28]].map(p => [p[0], p[1] + hy]), ramp: hair, z: 8 });
+        st(cx - 6, 20, cx - 7.5, 41); st(cx - 2, 21, cx - 2.5, 42); st(cx + 2.5, 21, cx + 3, 42); st(cx + 6.5, 20, cx + 7.5, 40);
+        line(cx - 9, 22 + hy, cx - 9.5, 34 + hy, hair[1], 9.7);
+        break;
+      case 'rabo':
+        add({ t: 'p', pts: [[cx - 3, 21], [cx + 3, 21], [cx + 4.5, 30], [cx + 3.5, 38], [cx + 0.5, 45], [cx - 2, 38], [cx - 4, 30]].map(p => [p[0], p[1] + hy]), ramp: hairB, z: 8 });
+        add({ t: 'e', x: cx, y: 21.5 + hy, rx: 3.2, ry: 2, ramp: cloth.slice(), z: 10 });
+        st(cx - 1, 25, cx - 1, 40); st(cx + 2, 25, cx + 1.5, 38);
+        line(cx - 2.5, 27 + hy, cx - 2.5, 34 + hy, hair[1], 9.7);
+        break;
+      case 'curto':
+        add({ t: 'p', pts: [[cx - 10, 13], [cx + 10, 13], [cx + 11, 22], [cx + 10.5, 27], [cx - 10.5, 27], [cx - 11, 22]].map(p => [p[0], p[1] + hy]), ramp: hair, z: 8.6 });
+        for (let i = -8; i <= 8; i += 4) st(cx + i, 22, cx + i, 26.5);
+        break;
+      case 'trancas':
+        for (const sd of [-1, 1]) {
+          for (let i = 0; i < 5; i++) add({ t: 'e', x: cx + sd * (7 + i * 0.6), y: 24 + i * 4 + hy, rx: 2.9, ry: 2.6, ramp: i % 2 ? hairB : hair, z: 8 + i * 0.01 });
+          add({ t: 'e', x: cx + sd * 10, y: 44 + hy, rx: 2.2, ry: 1.8, ramp: cloth.slice(), z: 8.2 });
+          add({ t: 'p', pts: [[cx + sd * 8.8, 45.5 + hy], [cx + sd * 11.2, 45.5 + hy], [cx + sd * 10.6, 49 + hy], [cx + sd * 9.4, 49 + hy]], ramp: hair, z: 8.1 });
+        }
+        break;
+      case 'espetado':
+        add({ t: 'p', pts: [[cx - 10, 18], [cx - 14, 12], [cx - 9, 10], [cx - 11, 4], [cx - 5, 6], [cx - 3, 0], [cx + 1, 5], [cx + 4, 0], [cx + 6, 6], [cx + 11, 3], [cx + 9, 10], [cx + 14, 12], [cx + 10, 18], [cx + 8, 24], [cx + 4, 21], [cx, 25], [cx - 4, 21], [cx - 8, 24]].map(p => [p[0], p[1] + hy]), ramp: hair, z: 9.2 });
+        st(cx - 10, 11, cx - 5, 15); st(cx - 4, 3, cx - 2, 12); st(cx + 4, 3, cx + 3, 12); st(cx + 10, 6, cx + 6, 13);
+        break;
+      case 'curtinho':
+        add({ t: 'p', pts: [[cx - 9, 17], [cx + 9, 17], [cx + 8, 23], [cx + 5, 21], [cx + 2, 24], [cx - 1, 21], [cx - 4, 24], [cx - 7, 21]].map(p => [p[0], p[1] + hy]), ramp: hair, z: 9.1 });
+        break;
+      case 'coque':
+        add({ t: 'e', x: cx, y: 4.5 + hy, rx: 5.5, ry: 4.5, ramp: hairB, z: 9.3 });
+        add({ t: 'r', x: cx - 4, y: 8 + hy, w: 8, h: 2, ramp: cloth.slice(), z: 9.4 });
+        line(cx - 2.5, 3 + hy, cx + 1, 2 + hy, hair[0], 9.5);
+        break;
+    }
+    for (const [x1, y1, x2, y2] of strands) line(x1, y1, x2, y2, hair[3], 9.6);
+    add({ t: 'e', x: cx - 3.5, y: 9.5 + hy, rx: 3.6, ry: 1.3, rot: -0.35, solid: hair[1], z: 9.65, noInner: true, noOutline: true });
+    add({ t: 'e', x: cx - 4, y: 9.2 + hy, rx: 1.6, ry: 0.8, rot: -0.35, solid: hair[0], z: 9.7, noInner: true, noOutline: true });
+
+    // ---- armadura ----
     if (equip.peitoral) {
-      const m = mat('peitoral');
-      S.push({ t: 'r', x: 15, y: 28 + lift, w: 18, h: 14, r: 3, ramp: m, z: 8 });
-      S.push({ t: 'e', x: 12, y: 30 + lift, rx: 6, ry: 4, ramp: m, z: 8 });
-      S.push({ t: 'e', x: 36, y: 30 + lift, rx: 6, ry: 4, ramp: m, z: 8 });
+      const m = mat('peitoral'), mB = m.slice();
+      add({ t: 'p', pts: [[cx - 10, 29], [cx + 10, 29], [cx + 11.5, 33], [cx + 7.5, 45], [cx - 7.5, 45], [cx - 11.5, 33]].map(p => [p[0], p[1] + L]), ramp: m, z: 6 });
+      line(cx - 0.5, 31 + L, cx - 0.5, 43 + L, m[0], 6.2); line(cx + 0.5, 31 + L, cx + 0.5, 43 + L, m[3], 6.2);
+      line(cx - 7, 37 + L, cx - 2, 38 + L, m[3], 6.2); line(cx + 7, 37 + L, cx + 2, 38 + L, m[3], 6.2);
+      for (const sd of [-1, 1]) {
+        add({ t: 'e', x: cx + sd * 12, y: 31.5 + L, rx: 5.6, ry: 4.3, ramp: mB, z: 7 });
+        line(cx + sd * 8, 33.5 + L, cx + sd * 16, 33.5 + L, m[3], 7.1, 1);
+        dot(cx + sd * 12 - 1, 30 + L, m[0], 7.2);
+      }
+      if (fancy('peitoral')) line(cx - 7, 44 + L, cx + 7, 44 + L, equip.peitoral.mat === 'ouro' ? '#fff0a0' : gemOf('peitoral'), 6.3, 1.4);
+      if (equip.peitoral.elem) add({ t: 'e', x: cx, y: 35 + L, rx: 1.8, ry: 1.8, solid: gemOf('peitoral'), z: 6.4, noInner: true });
+      if (shiny('peitoral')) { dot(cx - 13, 30 + L, '#ffffff', 7.3); dot(cx - 5, 33 + L, '#ffffff', 6.5); }
     }
     if (equip.braceletes) {
       const m = mat('braceletes');
-      S.push({ t: 'r', x: 7, y: 38 + lift, w: 8, h: 6, r: 2, ramp: m, z: 6 });
-      S.push({ t: 'r', x: 33, y: (armUp ? 30 : 38 + lift), w: 8, h: 6, r: 2, ramp: m, z: 6 });
+      for (const a of [armL, armR]) {
+        const p1 = [a.mx + (a.ex - a.mx) * 0.4, a.my + (a.ey - a.my) * 0.4], p2 = [a.mx + (a.ex - a.mx) * 0.85, a.my + (a.ey - a.my) * 0.85];
+        add({ t: 'l', x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], w: 6.2, ramp: m, z: 2.6 });
+        if (shiny('braceletes')) dot(p1[0] - 1, p1[1] + 1, '#ffffff', 2.7);
+      }
     }
     if (equip.elmo) {
-      const m = mat('elmo');
-      S.push({ t: 'r', x: 12, y: 8 + lift, w: 24, h: 5, r: 2, ramp: m, z: 20 });
-      S.push({ t: 'p', pts: [[11, 10], [3, 3], [6, 12]].map(p => [p[0], p[1] + lift]), ramp: m, z: 20 });
-      S.push({ t: 'p', pts: [[37, 10], [45, 3], [42, 12]].map(p => [p[0], p[1] + lift]), ramp: m, z: 20 });
+      const m = mat('elmo'), mB = m.slice(), em = equip.elmo.mat;
+      add({ t: 'e', x: cx, y: 13.5 + L, rx: 10.5, ry: 10, ramp: m, z: 12, ymax: 18 + L });
+      add({ t: 'r', x: cx - 8, y: 18 + L, w: 16, h: 4.5, r: 1.5, ramp: m, z: 12.1 }); // protetor de nuca
+      add({ t: 'r', x: cx - 11, y: 15.5 + L, w: 22, h: 3.5, r: 1, ramp: mB, z: 12.5 }); // aro
+      if (em !== 'couro') add({ t: 'l', x1: cx, y1: 4 + L, x2: cx, y2: 15.5 + L, w: 2.4, ramp: mB.slice(), z: 12.6 });
+      else for (let i = -8; i <= 8; i += 4) dot(cx + i, 17 + L, m[3], 12.7);
+      if (fancy('elmo')) for (const sd of [-1, 1]) add({ t: 'p', pts: [[cx + sd * 10, 12], [cx + sd * 17, 3], [cx + sd * 15.5, 8], [cx + sd * 19, 7.5], [cx + sd * 12, 15.5]].map(p => [p[0], p[1] + L]), ramp: mB, z: 12.4 });
+      if (equip.elmo.elem) add({ t: 'e', x: cx, y: 6.5 + L, rx: 1.7, ry: 1.7, solid: gemOf('elmo'), z: 12.8, noInner: true });
+      if (shiny('elmo')) { dot(cx - 5, 8 + L, '#ffffff', 12.9); dot(cx - 6, 9 + L, '#ffffff', 12.9); }
     }
     if (equip.escudo) {
-      const m = mat('escudo');
-      S.push({ t: 'e', x: 8, y: 39 + lift, rx: 8, ry: 10, ramp: m, z: 21 });
-      S.push({ t: 'e', x: 8, y: 39 + lift, rx: 4, ry: 5, ramp: R(25, 40, 35), z: 22, flat: true });
+      const m = mat('escudo'), em = equip.escudo.mat;
+      const face = em === 'couro' ? WOOD.slice() : m.slice();
+      const sy = 45 + L, sxx = cx - 17;
+      add({ t: 'e', x: sxx, y: sy, rx: 8.5, ry: 10.5, ramp: m, z: 13 });
+      add({ t: 'e', x: sxx, y: sy, rx: 6.2, ry: 8.2, ramp: face, z: 13.1, flat: true });
+      if (em === 'couro') { line(sxx - 3, sy - 7, sxx - 3, sy + 7, WOOD[3], 13.2, 1); line(sxx + 3, sy - 7, sxx + 3, sy + 7, WOOD[3], 13.2, 1); }
+      else { line(sxx, sy - 7.5, sxx, sy + 7.5, m[3], 13.2, 1); line(sxx - 5.5, sy, sxx + 5.5, sy, m[3], 13.2, 1); }
+      add({ t: 'e', x: sxx, y: sy, rx: 2.4, ry: 2.4, solid: gemOf('escudo'), z: 13.3 });
+      dot(sxx - 1, sy - 1, '#ffffff', 13.4);
+      if (shiny('escudo')) { dot(sxx - 5, sy - 6, '#ffffff', 13.4); dot(sxx - 6, sy - 5, '#ffffff', 13.4); }
     }
-    // arma na mão direita
+
+    // ---- arma na mão direita ----
     const w = equip.arma, wt = w ? w.type : 'madeira';
-    const wr = w && wt !== 'madeira' ? mat('arma') : R(30, 45, 45);
-    const hx = armUp ? 41 : 39, hy = armUp ? 22 : 44 + lift;
-    const handle = R(28, 40, 32);
-    const dir = armUp ? -1 : 1; // ataque: arma inclinada à frente
+    const wr = w && wt !== 'madeira' ? mat('arma') : WOOD.slice();
+    const hx = armR.ex, hyy = armR.ey;
+    let d = pose === 'attack' ? [0.55, -0.83] : pose === 'hurt' ? [0.6, -0.8] : [0.33, -0.94];
+    const nl = Math.hypot(d[0], d[1]); d = [d[0] / nl, d[1] / nl];
+    const n = [-d[1], d[0]];
+    const P = (t, s = 0) => [hx + d[0] * t + n[0] * s, hyy + d[1] * t + n[1] * s];
+    const seg = (t1, t2, wd, ramp, z) => { const a = P(t1), b = P(t2); return add({ t: 'l', x1: a[0], y1: a[1], x2: b[0], y2: b[1], w: wd, ramp, z }); };
+    const poly = (pts, ramp, z) => add({ t: 'p', pts: pts.map(([t, s]) => P(t, s)), ramp, z });
+    const gem = gemOf('arma');
     if (wt === 'espada' || wt === 'madeira') {
-      S.push({ t: 'p', pts: [[hx - 1, hy - 2], [hx + 1, hy - 2], [hx + 3 + dir * 2, hy - 22], [hx + 1 + dir * 2, hy - 24], [hx - 1 + dir * 2, hy - 22]], ramp: wr, z: 25 });
-      S.push({ t: 'r', x: hx - 4, y: hy - 3, w: 9, h: 2, ramp: wt === 'madeira' ? handle : R(45, 80, 50), z: 26 });
-      S.push({ t: 'r', x: hx - 1, y: hy - 1, w: 3, h: 6, ramp: handle, z: 26 });
+      const len = wt === 'madeira' ? 20 : 25;
+      seg(-4.5, 3, 2.6, wt === 'madeira' ? WOOD.slice() : leather.slice(), 14);
+      add({ t: 'e', x: P(-5.5)[0], y: P(-5.5)[1], rx: 1.9, ry: 1.9, ramp: wt === 'madeira' ? WOOD.slice() : GOLD.slice(), z: 14.1 });
+      seg(3, 3.1, 2.2, wt === 'madeira' ? WOOD.slice() : GOLD.slice(), 14.2);
+      const g = P(3, -5), g2 = P(3, 5); add({ t: 'l', x1: g[0], y1: g[1], x2: g2[0], y2: g2[1], w: 2.4, ramp: wt === 'madeira' ? WOOD.slice() : GOLD.slice(), z: 14.2 });
+      poly([[4, -2.1], [4, 2.1], [len - 4, 1.8], [len, 0], [len - 4, -1.8]], wr, 14.3);
+      const f1 = P(6, -0.4), f2 = P(len - 5, -0.4); line(f1[0], f1[1], f2[0], f2[1], wr[0], 14.4, 1);
+      if (w && w.elem) { const q = P(3); add({ t: 'e', x: q[0], y: q[1], rx: 1.3, ry: 1.3, solid: gem, z: 14.5, noInner: true }); }
     } else if (wt === 'machado') {
-      S.push({ t: 'r', x: hx - 1, y: hy - 22, w: 3, h: 26, ramp: handle, z: 25 });
-      S.push({ t: 'p', pts: [[hx + 1, hy - 21], [hx + 9, hy - 25], [hx + 10, hy - 13], [hx + 1, hy - 15]], ramp: wr, z: 26 });
+      seg(-6, 20, 2.6, WOOD.slice(), 14);
+      poly([[12, 1], [9, 9], [14, 11.5], [21.5, 9], [19, 1]], wr, 14.3);
+      poly([[14, -1], [17, -4.5], [17.5, -1]], wr.slice(), 14.3);
+      const e1 = P(10, 9.2), e2 = P(20.5, 9.2); line(e1[0], e1[1], e2[0], e2[1], wr[0], 14.4, 1);
+      if (w && w.elem) { const q = P(16, 4); add({ t: 'e', x: q[0], y: q[1], rx: 1.4, ry: 1.4, solid: gem, z: 14.5, noInner: true }); }
     } else if (wt === 'martelo') {
-      S.push({ t: 'r', x: hx - 1, y: hy - 20, w: 3, h: 24, ramp: handle, z: 25 });
-      S.push({ t: 'r', x: hx - 6, y: hy - 26, w: 14, h: 9, r: 2, ramp: wr, z: 26 });
+      seg(-6, 15, 2.6, WOOD.slice(), 14);
+      poly([[14, -6.5], [14, 6.5], [22.5, 6.5], [22.5, -6.5]], wr, 14.3);
+      for (const t of [15.5, 21]) { const a = P(t, -6.3), b = P(t, 6.3); line(a[0], a[1], b[0], b[1], wr[3], 14.4, 1.1); }
+      if (w && w.elem) { const q = P(18.3); add({ t: 'e', x: q[0], y: q[1], rx: 1.8, ry: 1.8, solid: gem, z: 14.5, noInner: true }); }
     } else if (wt === 'lanca') {
-      S.push({ t: 'r', x: hx - 1, y: hy - 34, w: 2, h: 40, ramp: handle, z: 25 });
-      S.push({ t: 'p', pts: [[hx, hy - 44], [hx + 4, hy - 34], [hx, hy - 31], [hx - 4, hy - 34]], ramp: wr, z: 26 });
+      seg(-12, 29, 2.1, WOOD.slice(), 14);
+      poly([[28, -2.8], [37, 0], [28, 2.8], [26, 0]], wr, 14.3);
+      add({ t: 'e', x: P(25.5)[0], y: P(25.5)[1], rx: 1.8, ry: 1.8, ramp: R(355, 70, 50), z: 14.4 });
+      const t1 = P(25.5, 0.5), t2 = P(21, 2.5); line(t1[0], t1[1], t2[0], t2[1], '#e85a5a', 14.35, 1.4);
     } else if (wt === 'varinha') {
-      S.push({ t: 'r', x: hx - 1, y: hy - 14, w: 2, h: 18, ramp: handle, z: 25 });
-      const gem = R(w && w.elem ? { fogo: 15, agua: 210, planta: 120, sol: 48 }[w.elem] : 320, 85, 62);
-      S.push({ t: 'e', x: hx, y: hy - 17, rx: 4, ry: 4, ramp: gem, z: 26 });
+      seg(-3, 14, 2.1, WOOD.slice(), 14);
+      const gr = R(w && w.elem ? { fogo: 15, agua: 210, planta: 120, sol: 48 }[w.elem] : 320, 85, 62);
+      const q = P(17);
+      add({ t: 'e', x: q[0], y: q[1], rx: 3.8, ry: 3.8, ramp: gr, z: 14.3 });
+      for (const [a, b] of [[0, -6.5], [0, 6.5], [-6.5, 0], [6.5, 0]]) dot(q[0] + a, q[1] + b, '#fff6c0', 14.4);
+      seg(13.5, 14.5, 3.6, wr, 14.2);
     }
-    const c = Gfx.renderFigure(S, 48, 58, { outline: OUT, innerLines: true });
+    add({ t: 'e', x: hx, y: hyy + 0.5, rx: 2.7, ry: 2.7, ramp: skinR, z: 15 }); // punho por cima do cabo
+
+    shiftShapes(S, BOY);
+    const c = Gfx.renderFigure(S, BW, BH, { outline: OUT, innerLines: true });
     cache[key] = c;
     return c;
   }
@@ -317,5 +487,5 @@
   // nome do material / slot
   const SLOT_NAMES = { arma: 'Arma', elmo: 'Elmo', peitoral: 'Peitoral', braceletes: 'Braceletes', botas: 'Botas', escudo: 'Escudo' };
 
-  window.Hero = { SKINS, HAIRS, CLOTHS, EYES, MATERIALS, HAIRSTYLES, HAIR_NAMES, WEAPON_NAMES, SLOT_NAMES, ELEM_GEM, mapSprite, battleSprite, clearCache: () => { for (const k in cache) delete cache[k]; } };
+  window.Hero = { SKINS, HAIRS, CLOTHS, EYES, MATERIALS, HAIRSTYLES, HAIR_NAMES, WEAPON_NAMES, SLOT_NAMES, ELEM_GEM, mapSprite, battleSprite, BATTLE_W: BW, BATTLE_H: BH, clearCache: () => { for (const k in cache) delete cache[k]; } };
 })();

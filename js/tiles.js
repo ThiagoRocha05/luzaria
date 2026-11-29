@@ -30,26 +30,60 @@
   function px(ctx, c, x, y, w = 1, h = 1) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
 
   // ---- Chão ----
+  // Manchas por ruído suave (duas escalas) com Bayer só na fronteira; depois tufos, lâminas, pedrinhas e florzinhas.
+  function vnoise(x, y, cell, sd) {
+    const gx = Math.floor(x / cell), gy = Math.floor(y / cell), fx = x / cell - gx, fy = y / cell - gy;
+    const sm = t => t * t * (3 - 2 * t), u = sm(fx), v = sm(fy);
+    const a = hash(gx, gy, sd), b = hash(gx + 1, gy, sd), c = hash(gx, gy + 1, sd), d = hash(gx + 1, gy + 1, sd);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  const BAY4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v / 16 - 0.5) * 0.07);
+  const gcolCache = {};
+  function groundCols(B) {
+    const k = B.g.join(); if (gcolCache[k]) return gcolCache[k];
+    return (gcolCache[k] = [mixc(B.g[1], B.g[0], 0.32), mixc(B.g[1], B.g[0], 0.12), B.g[1], mixc(B.g[1], B.g[2], 0.3)].map(Gfx.rgb));
+  }
+  const FLOWERY = { petal: 1, firefly: 1, bubble: 1, sparkle: 0 };
   function drawGround(ctx, B, x, y, tx, ty, seed) {
-    const g = B.g;
-    const patch = hsh(tx >> 2, ty >> 2, seed + 40);
-    px(ctx, patch < 0.3 ? mixc(g[1], g[0], 0.18) : patch > 0.75 ? mixc(g[1], g[2], 0.22) : g[1], x, y, TS, TS);
-    // manchas de variação
+    const g = B.g, C = groundCols(B);
+    const img = ctx.createImageData(TS, TS), d = img.data;
+    for (let py = 0; py < TS; py++) for (let pxx = 0; pxx < TS; pxx++) {
+      const wx = tx * TS + pxx, wy = ty * TS + py;
+      const n = vnoise(wx, wy, 44, seed + 40) * 0.72 + vnoise(wx, wy, 11, seed + 41) * 0.28 + BAY4[(py & 3) * 4 + (pxx & 3)];
+      const col = n < 0.3 ? C[0] : n < 0.4 ? C[1] : n > 0.68 ? C[3] : C[2];
+      const o = (py * TS + pxx) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    }
+    ctx.putImageData(img, x, y);
     const v = hsh(tx, ty, seed);
-    if (v < 0.35) { px(ctx, g[2], x + ((v * 97) | 0) % 10, y + ((v * 53) | 0) % 10, 5, 3); px(ctx, g[2], x + ((v * 31) | 0) % 12 + 1, y + ((v * 71) | 0) % 9 + 3, 3, 2); }
-    else if (v > 0.8) { px(ctx, g[0], x + ((v * 97) | 0) % 12, y + ((v * 41) | 0) % 12, 3, 2); }
     // tufos em "v"
-    const n = 1 + ((v * 7) | 0) % 3;
+    const n = ((v * 7) | 0) % 3;
     for (let i = 0; i < n; i++) {
       const a = hsh(tx * 3 + i, ty * 7 - i, seed + 9);
       const ox = x + 1 + ((a * 1000) | 0) % 13, oy = y + 2 + ((a * 7000) | 0) % 11;
       px(ctx, g[3], ox, oy); px(ctx, g[3], ox + 2, oy); px(ctx, g[2], ox + 1, oy + 1); px(ctx, g[0], ox, oy + 1); px(ctx, g[0], ox + 2, oy + 1);
     }
+    // lâminas soltas
+    for (let i = 0; i < 3; i++) {
+      const a = hsh(tx * 5 + i, ty * 11 + i, seed + 19); if (a > 0.6) continue;
+      const ox = x + ((a * 3000) | 0) % 15, oy = y + 1 + ((a * 9000) | 0) % 13;
+      px(ctx, g[2], ox, oy, 1, 2); px(ctx, g[0], ox, oy + 2);
+    }
+    // pedrinhas
+    if (v > 0.86) {
+      const c = B.cliff, ox = x + 2 + ((v * 1300) | 0) % 11, oy = y + 3 + ((v * 7100) | 0) % 10;
+      px(ctx, 'rgba(30,20,60,0.25)', ox, oy + 2, 3, 1); px(ctx, c[1], ox, oy, 3, 2); px(ctx, c[2], ox, oy, 2, 1); if (v > 0.93) { px(ctx, c[1], ox + 5, oy + 3, 2, 1); px(ctx, c[2], ox + 5, oy + 3); }
+    } else if (v < 0.07 && FLOWERY[B.amb]) { // florzinha
+      const ox = x + 3 + ((v * 9000) | 0) % 10, oy = y + 3 + ((v * 50000) | 0) % 10, col = B.acc[((v * 1000) | 0) % 2 ? 2 : 0];
+      px(ctx, g[0], ox, oy + 1); px(ctx, col, ox - 1, oy); px(ctx, col, ox + 1, oy); px(ctx, col, ox, oy - 1); px(ctx, '#ffe860', ox, oy);
+    }
   }
   function drawPath(ctx, B, x, y, tx, ty, nb, seed) {
     const p = B.p, g = B.g;
     px(ctx, p[2], x, y, TS, TS);
-    for (let i = 0; i < 5; i++) { const a = hsh(tx * 5 + i, ty * 3, seed + 3); const ox = x + ((a * 1000) | 0) % 15, oy = y + ((a * 9000) | 0) % 15; px(ctx, i % 2 ? p[1] : p[3], ox, oy, i === 0 ? 2 : 1, 1); if (i === 0) px(ctx, p[0], ox, oy + 1, 2, 1); }
+    for (let i = 0; i < 6; i++) { const a = hsh(tx * 5 + i, ty * 3, seed + 3); const ox = x + ((a * 1000) | 0) % 15, oy = y + ((a * 9000) | 0) % 15; px(ctx, i % 2 ? p[1] : p[3], ox, oy, i === 0 ? 2 : 1, 1); if (i === 0) px(ctx, p[0], ox, oy + 1, 2, 1); }
+    const st = hsh(tx, ty * 13, seed + 4);
+    if (st < 0.35) { const ox = x + 3 + ((st * 3000) | 0) % 9, oy = y + 3 + ((st * 9000) | 0) % 9; px(ctx, p[0], ox, oy + 2, 4, 1); px(ctx, p[3], ox, oy, 4, 2); px(ctx, '#fff6e0', ox, oy, 2, 1); }
+    if (st > 0.8) { const ox = x + 2 + ((st * 700) | 0) % 10; px(ctx, p[1], ox, y + 6, 3, 1); px(ctx, p[1], ox + 3, y + 7, 2, 1); }
     // bordas orgânicas contra o chão
     const isP = ch => ch === ',' || ch === '=' || ch === 'D' || ch === '_' || ch === 'i';
     const edges = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
@@ -57,14 +91,39 @@
       const ch = nb(dx, dy); if (isP(ch) || ch === '#' || ch === '~' || ch === 'H' || ch === 'W') continue;
       for (let k = 0; k < TS; k++) {
         const d = 1 + ((hsh(tx * 16 + k * (dy ? 1 : 0), ty * 16 + k * (dx ? 1 : 0), seed + 11) * 3) | 0);
-        if (dy) { const yy = dy < 0 ? y : y + TS - d; px(ctx, g[1], x + k, yy, 1, d); px(ctx, dy < 0 ? p[1] : p[3], x + k, dy < 0 ? y + d : y + TS - d - 1); }
-        else { const xx = dx < 0 ? x : x + TS - d; px(ctx, g[1], xx, y + k, d, 1); px(ctx, p[1], dx < 0 ? x + d : x + TS - d - 1, y + k); }
+        const bl = hsh(tx * 16 + k, ty * 16 + dx * 3 + dy * 7, seed + 12);
+        if (dy) { const yy = dy < 0 ? y : y + TS - d; px(ctx, g[1], x + k, yy, 1, d); px(ctx, dy < 0 ? p[1] : p[3], x + k, dy < 0 ? y + d : y + TS - d - 1); if (bl < 0.14) px(ctx, g[2], x + k, dy < 0 ? y + d : y + TS - d - 2, 1, 2); }
+        else { const xx = dx < 0 ? x : x + TS - d; px(ctx, g[1], xx, y + k, d, 1); px(ctx, p[1], dx < 0 ? x + d : x + TS - d - 1, y + k); if (bl < 0.14) px(ctx, g[2], dx < 0 ? x + d : x + TS - d - 2, y + k, 2, 1); }
       }
     }
   }
-  function drawSecondary(ctx, B, x, y, tx, ty, seed) { // ':' areia/neve/terra alternativa
-    const p = B.p; px(ctx, p[3], x, y, TS, TS);
-    for (let i = 0; i < 4; i++) { const a = hsh(tx * 9 + i, ty * 5, seed + 21); px(ctx, p[2], x + ((a * 1000) | 0) % 15, y + ((a * 7000) | 0) % 15); }
+  function drawSecondary(ctx, B, x, y, tx, ty, seed, nb) { // ':' areia/neve/terra alternativa
+    const p = B.p, A = Gfx.rgb(p[3]), M = Gfx.rgb(mixc(p[3], p[2], 0.45)), D2 = Gfx.rgb(mixc(p[3], p[2], 0.8));
+    const img = ctx.createImageData(TS, TS), d = img.data;
+    for (let py = 0; py < TS; py++) for (let pxx = 0; pxx < TS; pxx++) {
+      const wx = tx * TS + pxx, wy = ty * TS + py;
+      let n = vnoise(wx, wy, 30, seed + 60) * 0.7 + vnoise(wx, wy, 9, seed + 61) * 0.3 + BAY4[(py & 3) * 4 + (pxx & 3)];
+      if (B.amb === 'sand') n += Math.sin(wx * 0.18 + wy * 0.5 + vnoise(wx, wy, 20, seed) * 4) * 0.12; // dunas
+      const col = n > 0.62 ? D2 : n > 0.45 ? M : A;
+      const o = (py * TS + pxx) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    }
+    ctx.putImageData(img, x, y);
+    const a = hsh(tx, ty, seed + 21);
+    if (B.amb === 'bubble' && a < 0.18) { const ox = x + 3 + ((a * 900) | 0) % 9, oy = y + 4 + ((a * 5000) | 0) % 8; px(ctx, '#f8b0c0', ox, oy, 3, 2); px(ctx, '#ffffff', ox, oy); px(ctx, '#c87890', ox + 1, oy + 2, 2, 1); }
+    else if (B.amb === 'snow' && a < 0.3) { px(ctx, '#ffffff', x + ((a * 900) | 0) % 15, y + ((a * 5000) | 0) % 15); }
+    else if (B.amb === 'ember' && a < 0.15) { const ox = x + 3 + ((a * 900) | 0) % 9, oy = y + 5 + ((a * 5000) | 0) % 7; px(ctx, p[0], ox, oy, 4, 1); px(ctx, p[0], ox + 3, oy + 1, 3, 1); px(ctx, '#ff9a2a', ox + 2, oy); }
+    else if (a < 0.25) { const ox = x + 2 + ((a * 900) | 0) % 11, oy = y + 3 + ((a * 5000) | 0) % 10; px(ctx, p[1], ox, oy + 1, 2, 1); px(ctx, p[2], ox, oy, 2, 1); }
+    // borda orgânica contra o chão comum
+    if (!nb) return;
+    const isSec = ch => ch === ':' || ch === '#' || ch === '~' || ch === 'H' || ch === 'W' || ch === ',' || ch === 'D' || ch === '=' || ch == null;
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      if (isSec(nb(dx, dy))) continue;
+      for (let k = 0; k < TS; k++) {
+        const dd = ((hsh(tx * 16 + k * (dy ? 1 : 0), ty * 16 + k * (dx ? 1 : 0), seed + 23) * 3) | 0);
+        if (dy) { const yy = dy < 0 ? y : y + TS - dd; if (dd) px(ctx, B.g[1], x + k, yy, 1, dd); px(ctx, p[2], x + k, dy < 0 ? y + dd : y + TS - dd - 1); }
+        else { const xx = dx < 0 ? x : x + TS - dd; if (dd) px(ctx, B.g[1], xx, y + k, dd, 1); px(ctx, p[2], dx < 0 ? x + dd : x + TS - dd - 1, y + k); }
+      }
+    }
   }
   function drawCliff(ctx, B, x, y, tx, ty, nb, seed) {
     const c = B.cliff, g = B.g;
@@ -178,44 +237,120 @@
   }
 
   // ---- Objetos altos (copas na camada de cima) ----
+  // 8 variantes por bioma: formato, tom, tamanho, altura e enfeites (frutas, flores, cogumelos, neve).
+  function foliage(B, k) {
+    const tgt = k > 0 ? '#e8e070' : '#103848', a = Math.abs(k) * 0.16;
+    const g = B.g.map(c => a ? mixc(c, tgt, a) : c);
+    return [g[3], g[2], g[1], g[0], mixc(g[0], '#0a1410', 0.55)];
+  }
+  // textura de folhas: pequenos "arcos" claros sobre escuros dentro da copa
+  function leafTexture(c, ramp, ymax, seed) {
+    const x = c.getContext('2d'), img = x.getImageData(0, 0, c.width, c.height), d = img.data;
+    const R = ramp.map(Gfx.rgb);
+    const idx = o => { for (let i = 0; i < 4; i++) if (d[o] === R[i][0] && d[o + 1] === R[i][1] && d[o + 2] === R[i][2]) return i; return -1; };
+    const set = (o, i) => { d[o] = R[i][0]; d[o + 1] = R[i][1]; d[o + 2] = R[i][2]; };
+    for (let yy = 2; yy < Math.min(ymax, c.height - 2); yy++) for (let xx = 1; xx < c.width - 2; xx++) {
+      const o = (yy * c.width + xx) * 4; if (!d[o + 3]) continue;
+      const i = idx(o); if (i < 0) continue;
+      const hsv = hash(xx, yy, seed);
+      if (hsv < 0.09 && i > 0) { // folha clara com sombra embaixo
+        const ob = o + c.width * 4, ib = idx(ob);
+        set(o, i - 1); if (ib >= 0 && ib < 3) set(ob, Math.min(3, ib + 1));
+        const or = o + 4; if (idx(or) === i) set(or, i - 1);
+      } else if (hsv > 0.95 && i < 3) set(o, i + 1);
+    }
+    x.putImageData(img, 0, 0);
+  }
   function treeCanvas(kind, B, v) {
-    const key = kind + B.g.join() + (v * 4 | 0);
+    const vi = Math.min(7, (v * 8) | 0);
+    const key = kind + B.g.join() + vi;
     if (treeCache[key]) return treeCache[key];
     let S = [], w = 32, h = 44;
     const R = Gfx.ramp;
-    const gr = [B.g[3], B.g[2], B.g[1], B.g[0], '#0e2018'];
-    const trunk = R(25, 40, 32);
+    const rnd = k => hash(vi * 13 + k, kind.length * 7 + 3, 91);
+    const shift = [0, 0.6, -0.6, 0, 1, -1, 0.3, -0.4][vi];
+    const gr = foliage(B, shift);
+    const trunk = R(25 + (vi % 3) * 4, 38, 30 + (vi % 2) * 4);
+    let texY = 0;
     if (kind === 'round' || kind === 'big') {
-      S.push({ t: 'r', x: 13, y: 28, w: 6, h: 14, ramp: trunk, z: 1 });
-      const j = (k) => Math.round((hash(k, (v * 97) | 0, 3) - 0.5) * 4);
-      const blobs = (kind === 'big' ? [[16, 14, 13, 11], [8, 20, 8, 7], [24, 20, 8, 7], [16, 24, 11, 6], [11, 10, 6, 6], [21, 9, 7, 6]] : [[16, 15, 12, 10], [9, 21, 7, 6], [23, 21, 7, 6], [16, 24, 10, 5]]).map((b, k) => [b[0] + j(k), b[1] + j(k + 9), b[2] + (k ? j(k + 4) / 2 : 0), b[3]]);
+      const big = kind === 'big';
+      const T = big ? [
+        [[16, 14, 13, 11], [8, 20, 8, 7], [24, 20, 8, 7], [16, 24, 11, 6], [11, 10, 6, 6], [21, 9, 7, 6]],
+        [[16, 13, 12, 12], [7, 19, 7, 7], [25, 18, 7, 7], [16, 24, 12, 6], [16, 5, 7, 5]],
+        [[16, 15, 14, 10], [6, 21, 7, 6], [26, 21, 7, 6], [10, 9, 7, 6], [22, 10, 8, 6], [16, 25, 10, 5]],
+      ] : [
+        [[16, 15, 12, 10], [9, 21, 7, 6], [23, 21, 7, 6], [16, 24, 10, 5]],
+        [[16, 12, 10, 11], [10, 19, 6, 6], [22, 18, 6, 6], [16, 23, 9, 5], [16, 5, 6, 4]],
+        [[16, 16, 13, 9], [7, 19, 7, 6], [25, 19, 7, 6], [12, 10, 7, 6], [21, 11, 7, 6], [16, 24, 11, 5]],
+      ];
+      const tpl = T[vi % 3];
+      const sc = 0.86 + rnd(1) * 0.22, dy = Math.round(rnd(2) * 4) - 1, jx = Math.round((rnd(3) - 0.5) * 2);
+      const tw = big ? 7 : 6;
+      S.push({ t: 'r', x: 16 - tw / 2, y: 24, w: tw, h: 18, ramp: trunk, z: 1 });
+      if (big) { S.push({ t: 'p', pts: [[10, 42], [13, 36], [15, 42]], ramp: trunk, z: 1.1 }); S.push({ t: 'p', pts: [[22, 42], [19, 36], [17, 42]], ramp: trunk, z: 1.1 }); }
+      const blobs = tpl.map(b => [16 + (b[0] - 16) * sc + jx, Math.max(b[3] * sc + 0.5, 26 - (26 - b[1]) * sc + dy), b[2] * sc, b[3] * sc]);
       blobs.forEach((b, i) => S.push({ t: 'e', x: b[0], y: b[1], rx: b[2], ry: b[3], ramp: gr, z: 2 + (i === 0 ? 1 : 0) }));
-      if (kind === 'big' && v > 0.5) S.push({ t: 'e', x: 21, y: 15, rx: 2, ry: 2, solid: B.acc[0], z: 5 });
+      const c0 = blobs[0];
+      if (!big && vi === 3) { // maçãs
+        const ap = R(355, 75, 52);
+        for (let k = 0; k < 4; k++) S.push({ t: 'e', x: c0[0] + (rnd(10 + k) - 0.5) * c0[2] * 1.4, y: c0[1] + (rnd(20 + k) - 0.2) * c0[3] * 0.9, rx: 1.4, ry: 1.4, ramp: ap, z: 6 });
+      } else if (!big && vi === 7) { // florzinhas
+        for (let k = 0; k < 7; k++) S.push({ t: 'r', x: Math.round(c0[0] + (rnd(30 + k) - 0.5) * c0[2] * 1.6), y: Math.round(c0[1] + (rnd(40 + k) - 0.5) * c0[3] * 1.4), w: 1, h: 1, solid: k % 2 ? '#ffffff' : B.acc[1], z: 6, noOutline: true });
+      } else if (big && vi === 1) { // frutinhas brilhantes
+        for (let k = 0; k < 4; k++) S.push({ t: 'e', x: c0[0] + (rnd(10 + k) - 0.5) * c0[2] * 1.4, y: c0[1] + (rnd(20 + k) - 0.3) * c0[3], rx: 1.2, ry: 1.2, solid: B.acc[0], z: 6 });
+      }
+      if (big && vi % 3 === 2) { // cogumelo no pé
+        S.push({ t: 'r', x: 22, y: 39, w: 2, h: 3, ramp: R(40, 30, 85), z: 3 });
+        S.push({ t: 'e', x: 23, y: 38.5, rx: 3, ry: 2, ramp: R(355, 65, 52), z: 3.1 });
+        S.push({ t: 'r', x: 22, y: 37, w: 1, h: 1, solid: '#ffffff', z: 3.2, noOutline: true });
+      }
+      texY = 31;
     } else if (kind === 'pine') {
-      const pg = R(170, 30, 30);
-      S.push({ t: 'r', x: 14, y: 34, w: 4, h: 8, ramp: trunk, z: 1 });
-      [[16, 4, 26], [16, 12, 34], [16, 20, 42]].forEach(([cx, top, bot], i) => S.push({ t: 'p', pts: [[cx, top], [cx + 8 + i * 3, bot - 8], [cx - 8 - i * 3, bot - 8]], ramp: pg, z: 2 + i }));
-      S.push({ t: 'p', pts: [[16, 4], [20, 12], [12, 12]], solid: '#ffffff', z: 6 });
-      S.push({ t: 'r', x: 7, y: 26, w: 18, h: 2, solid: '#ffffff', z: 6 });
+      const pg = R(165 + shift * 12, 28 + (vi % 3) * 4, 28 + shift * 4);
+      const wd = 2.4 + rnd(1) * 1.4, top = Math.round(rnd(2) * 4);
+      S.push({ t: 'r', x: 14, y: 33, w: 4, h: 9, ramp: trunk, z: 1 });
+      const tiers = vi % 2 ? 4 : 3, span = (36 - top) / tiers;
+      for (let i = 0; i < tiers; i++) {
+        const t0 = top + i * span * 0.85, bot = t0 + span + 8;
+        S.push({ t: 'p', pts: [[16, t0], [16 + 6 + i * wd, bot], [16 - 6 - i * wd, bot]], ramp: pg, z: 2 + i });
+        if (B.amb === 'snow' && (i === 0 || rnd(5 + i) > 0.45)) S.push({ t: 'p', pts: [[16, t0 + 0.5], [16 + 3 + i * wd * 0.5, t0 + span * 0.5 + 1], [16 - 3 - i * wd * 0.5, t0 + span * 0.5 + 1]], solid: '#f4f8ff', z: 2.5 + i, noOutline: true });
+      }
+      texY = 30;
     } else if (kind === 'palm') {
-      S.push({ t: 'p', pts: [[14, 42], [18, 42], [20, 14], [17, 14]], ramp: R(30, 45, 45), z: 1 });
-      const lf = R(110, 55, 42);
-      [[-1, 0.2], [1, -0.2], [-1, -0.5], [1, 0.5], [0, 0]].forEach(([d, r], i) => S.push({ t: 'e', x: 18 + d * 7, y: 13 + (i > 2 ? -3 : 0), rx: 9, ry: 3, rot: r + d * 0.3, ramp: lf, z: 3 }));
-      S.push({ t: 'e', x: 17, y: 16, rx: 2, ry: 2, ramp: R(30, 50, 35), z: 4 }); S.push({ t: 'e', x: 21, y: 16, rx: 2, ry: 2, ramp: R(30, 50, 35), z: 4 });
+      const lean = vi % 2 ? 1 : -1, tx = 16 + lean * (2 + rnd(1) * 3), ty = 12 + Math.round(rnd(2) * 4);
+      S.push({ t: 'l', x1: 16, y1: 42, x2: tx, y2: ty + 2, w: 4, ramp: R(30, 45, 45), z: 1 });
+      for (let k = 0; k < 4; k++) { const yy = ty + 6 + k * 7; if (yy < 41) S.push({ t: 'r', x: Math.round(16 + (tx - 16) * (1 - (yy - ty) / 30)) - 2, y: yy, w: 4, h: 1, solid: '#6a4428', z: 1.5, noOutline: true }); }
+      const lf = R(110 + shift * 10, 55, 42), n = 5 + (vi % 2);
+      for (let i = 0; i < n; i++) { const ang = -Math.PI + (i + 0.5) * Math.PI / n + (rnd(10 + i) - 0.5) * 0.4; S.push({ t: 'e', x: tx + Math.cos(ang) * 7, y: ty + Math.sin(ang) * 3 + 2, rx: 8, ry: 2.6, rot: ang + Math.PI / 2 * 0 + (Math.cos(ang) > 0 ? 0.35 : -0.35), ramp: lf, z: 3 + (i % 2) * 0.1 }); }
+      if (vi % 3 !== 1) for (let k = 0; k < 2 + (vi % 2); k++) S.push({ t: 'e', x: tx - 2 + k * 2.5, y: ty + 4, rx: 1.7, ry: 1.7, ramp: R(30, 50, 35), z: 4 });
     } else if (kind === 'cactus') {
-      const cg = R(120, 40, 40);
-      S.push({ t: 'r', x: 12, y: 16, w: 8, h: 26, r: 4, ramp: cg, z: 2 });
-      S.push({ t: 'r', x: 5, y: 22, w: 6, h: 12, r: 3, ramp: cg, z: 1 }); S.push({ t: 'r', x: 21, y: 18, w: 6, h: 12, r: 3, ramp: cg, z: 1 });
-      S.push({ t: 'r', x: 9, y: 30, w: 6, h: 4, ramp: cg, z: 1 }); S.push({ t: 'r', x: 17, y: 26, w: 6, h: 4, ramp: cg, z: 1 });
-      if (v > 0.5) S.push({ t: 'e', x: 16, y: 16, rx: 3, ry: 2, solid: '#ff8ab0', z: 5 });
+      const cg = R(120 + shift * 10, 40, 40 + shift * 3);
+      const type = vi % 4;
+      if (type === 3) { // cacto barril baixinho
+        S.push({ t: 'e', x: 16, y: 35, rx: 7, ry: 7, ramp: cg, z: 2 });
+        S.push({ t: 'e', x: 16, y: 28.5, rx: 2.2, ry: 1.6, solid: vi > 4 ? '#ffd84a' : '#ff8ab0', z: 5 });
+      } else {
+        const ht = 14 + Math.round(rnd(1) * 6);
+        S.push({ t: 'r', x: 12, y: ht, w: 8, h: 42 - ht, r: 4, ramp: cg, z: 2 });
+        if (type !== 2) { S.push({ t: 'r', x: 5, y: ht + 6, w: 6, h: 12, r: 3, ramp: cg, z: 1 }); S.push({ t: 'r', x: 9, y: ht + 14, w: 6, h: 4, ramp: cg, z: 1 }); }
+        if (type !== 1) { S.push({ t: 'r', x: 21, y: ht + 2, w: 6, h: 12, r: 3, ramp: cg, z: 1 }); S.push({ t: 'r', x: 17, y: ht + 10, w: 6, h: 4, ramp: cg, z: 1 }); }
+        for (let k = 0; k < 4; k++) S.push({ t: 'r', x: 14 + (k % 2) * 3, y: ht + 5 + k * 5, w: 1, h: 1, solid: '#f0f0d0', z: 3, noOutline: true });
+        if (v > 0.5) S.push({ t: 'e', x: 16, y: ht, rx: 3, ry: 2, solid: vi % 2 ? '#ffd84a' : '#ff8ab0', z: 5 });
+      }
     } else if (kind === 'cloud') {
-      const cr = R(250, 40, 90);
-      [[16, 26, 12, 9], [8, 30, 7, 6], [24, 30, 7, 6], [16, 20, 7, 6]].forEach(b => S.push({ t: 'e', x: b[0], y: b[1], rx: b[2], ry: b[3], ramp: cr, z: 2 }));
+      const cr = R(250 + shift * 20, 40, 90), sc = 0.8 + rnd(1) * 0.3;
+      [[16, 26, 12, 9], [8, 30, 7, 6], [24, 30, 7, 6], [16, 20, 7, 6], [10 + vi, 23, 5, 4]].forEach(b => S.push({ t: 'e', x: 16 + (b[0] - 16) * sc, y: 34 - (34 - b[1]) * sc, rx: b[2] * sc, ry: b[3] * sc, ramp: cr, z: 2 }));
     } else if (kind === 'crystal') {
-      const cc = R(190, 75, 62);
-      S.push({ t: 'p', pts: [[16, 10], [22, 24], [16, 42], [10, 24]], ramp: cc, z: 2 }); S.push({ t: 'p', pts: [[8, 22], [12, 30], [8, 42], [4, 30]], ramp: R(300, 60, 65), z: 1 }); S.push({ t: 'p', pts: [[25, 20], [29, 30], [25, 42], [21, 30]], ramp: cc, z: 1 });
+      const hues = B === BIOMES.vulcao ? [15, 30, 0, 45] : [190, 300, 160, 260];
+      const cc = R(hues[vi % 4], 75, 62), c2 = R(hues[(vi + 1) % 4], 60, 65);
+      const t0 = 6 + Math.round(rnd(1) * 8);
+      S.push({ t: 'p', pts: [[16, t0], [22, t0 + 14], [16, 42], [10, t0 + 14]], ramp: cc, z: 2 });
+      if (vi % 3 !== 2) S.push({ t: 'p', pts: [[8, 22], [12, 30], [8, 42], [4, 30]], ramp: c2, z: 1 });
+      S.push({ t: 'p', pts: [[25, 18 + (vi % 3) * 3], [29, 30], [25, 42], [21, 30]], ramp: cc, z: 1 });
+      S.push({ t: 'l', x1: 14.5, y1: t0 + 5, x2: 13, y2: t0 + 16, w: 1.2, solid: '#ffffff', z: 3, noOutline: true, noInner: true });
     }
     const c = Gfx.renderFigure(S, w, h, { outline: '#141820', innerLines: false });
+    if (texY) leafTexture(c, gr, texY, vi + 7);
     treeCache[key] = c; return c;
   }
   const treeCache = {};
@@ -275,7 +410,7 @@
       // chão base
       if (screen.biome === 'casa') { drawCasaFloor(ctx, B, x, y, tx, ty, ch, nb); continue; }
       if (ch === ',' || ch === 'D') drawPath(ctx, B, x, y, tx, ty, nb, seed);
-      else if (ch === ':') drawSecondary(ctx, B, x, y, tx, ty, seed);
+      else if (ch === ':') drawSecondary(ctx, B, x, y, tx, ty, seed, nb);
       else drawGround(ctx, B, x, y, tx, ty, seed);
       switch (ch) {
         case '#': drawCliff(ctx, B, x, y, tx, ty, nb, seed); break;
@@ -300,10 +435,11 @@
           const v = hsh(tx, ty, seed + 1);
           const kind = ch === 'Y' ? 'cactus' : B.tree;
           const tc = treeCanvas(kind, B, v);
-          px(ctx, 'rgba(30,20,60,0.3)', x - 3, y + 10, 22, 6);
+          const jx = Math.round((hsh(tx, ty, seed + 2) - 0.5) * 4);
+          px(ctx, 'rgba(30,20,60,0.3)', x - 3 + jx, y + 10, 22, 6); px(ctx, 'rgba(30,20,60,0.18)', x - 1 + jx, y + 9, 18, 1);
           // tronco na base, copa por cima
-          ctx.drawImage(tc, 0, 30, 32, 14, x - 8, y + 2, 32, 14);
-          octx.drawImage(tc, 0, 0, 32, 30, x - 8, y - 28 + 40, 32, 30);
+          ctx.drawImage(tc, 0, 30, 32, 14, x - 8 + jx, y + 2, 32, 14);
+          octx.drawImage(tc, 0, 0, 32, 30, x - 8 + jx, y - 28 + 40, 32, 30);
           break;
         }
       }

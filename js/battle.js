@@ -22,52 +22,203 @@
   }
 
   // ---------- Fundo por bioma ----------
+  // Camadas: céu em faixas, distante (montanhas/mar/dunas/castelo), intermediária com elementos do bioma,
+  // chão em perspectiva, objetos de canto e plataformas elípticas com espessura. Nuvens e partículas animam no render.
   const bgCache = {};
+  const HZ = 116;
+  function bgKind(biome) {
+    if (biome === 'casa') return 'casa';
+    if (biome === 'grutas' || biome === 'caverna') return 'gruta';
+    if (biome.startsWith('masmorra')) return 'masmorra';
+    return biome;
+  }
   function background(biome) {
     if (bgCache[biome]) return bgCache[biome];
     const B = Tiles.BIOMES[biome] || Tiles.BIOMES.vale;
+    const kind = bgKind(biome);
     const c = Gfx.makeCanvas(W, H), x = c.getContext('2d');
-    const indoor = biome === 'casa' || biome === 'caverna' || biome.startsWith('masmorra');
-    const top = Gfx.rgb(indoor ? B.cliff[3] : B.sky[0]), bot = Gfx.rgb(indoor ? B.cliff[1] : B.sky[1]);
-    const horizon = 120;
-    for (let i = 0; i < 8; i++) {
-      const k = i / 7; x.fillStyle = `rgb(${top.map((v, j) => Math.round(v + (bot[j] - v) * k)).join(',')})`;
-      x.fillRect(0, Math.floor(i * horizon / 8), W, Math.ceil(horizon / 8) + 1);
-    }
-    // montanhas distantes (deslocamento do ponto médio)
-    const ridge = (y0, amp, col, seed) => {
-      const pts = [y0, y0]; let n = 2;
+    const F = (col, X, Y, w, h) => { x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), Math.round(w), Math.round(h)); };
+    const bands = (top, bot, y0, y1, n) => { const T = Gfx.rgb(top), Bt = Gfx.rgb(bot); for (let i = 0; i < n; i++) { const k = i / (n - 1); F(`rgb(${T.map((v, j) => Math.round(v + (Bt[j] - v) * k)).join(',')})`, 0, y0 + Math.floor(i * (y1 - y0) / n), W, Math.ceil((y1 - y0) / n) + 1); } };
+    const ridge = (y0, amp, col, seed, lit) => {
       let arr = [y0 + (hash(seed, 1) - 0.5) * amp, y0 + (hash(seed, 2) - 0.5) * amp];
-      for (let lvl = 0; lvl < 6; lvl++) { const nx = []; for (let i = 0; i < arr.length - 1; i++) { nx.push(arr[i], (arr[i] + arr[i + 1]) / 2 + (hash(seed + lvl, i) - 0.5) * amp / (lvl + 1)); } nx.push(arr[arr.length - 1]); arr = nx; }
-      x.fillStyle = col; const step = W / (arr.length - 1);
-      for (let i = 0; i < arr.length; i++) x.fillRect(Math.floor(i * step), Math.round(arr[i]), Math.ceil(step) + 1, H);
+      for (let lvl = 0; lvl < 6; lvl++) { const nx = []; for (let i = 0; i < arr.length - 1; i++) nx.push(arr[i], (arr[i] + arr[i + 1]) / 2 + (hash(seed + lvl, i) - 0.5) * amp / (lvl + 1)); nx.push(arr[arr.length - 1]); arr = nx; }
+      const step = W / (arr.length - 1);
+      for (let i = 0; i < arr.length; i++) { F(col, i * step, arr[i], step + 1, H); if (lit) F(lit, i * step, arr[i], step + 1, 1); }
+      return arr.map((v, i) => [i * step, v]);
     };
-    if (indoor) {
-      ridge(70, 40, B.cliff[2], 3); ridge(95, 30, B.cliff[1], 7);
-      for (let i = 0; i < 30; i++) { x.fillStyle = B.acc[i % 2]; x.fillRect((hash(i, 3) * W) | 0, (hash(i, 9) * 90) | 0, 1, 1); }
-    } else {
-      ridge(80, 50, mix(B.sky[1], B.cliff[1], 0.45), 11); ridge(100, 30, mix(B.sky[1], B.g[0], 0.55), 21);
-      // nuvens
-      for (let i = 0; i < 5; i++) { const cx = hash(i, 5) * W, cy = 15 + hash(i, 6) * 40; x.fillStyle = 'rgba(255,255,255,0.75)'; x.fillRect(cx, cy, 30, 5); x.fillRect(cx + 6, cy - 3, 16, 4); x.fillStyle = 'rgba(255,255,255,0.4)'; x.fillRect(cx + 2, cy + 5, 26, 1); }
+    const blob = (cx, cy, rx, ry, col) => { for (let yy = -ry; yy <= ry; yy++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (yy / ry) ** 2))); F(col, cx - w, cy + yy, w * 2, 1); } };
+    const tri = (cx, top, half, base, colL, colR) => { for (let yy = top; yy < base; yy++) { const w = (yy - top) / (base - top) * half; F(colL, cx - w, yy, w, 1); F(colR, cx, yy, w, 1); } };
+    const prop = (k, v, X, Y) => x.drawImage(Tiles.treeCanvas(k, B, v), Math.round(X), Math.round(Y));
+    const indoor = kind === 'casa' || kind === 'gruta' || kind === 'masmorra';
+    const gnd = kind === 'costa' ? [B.p[0], B.p[1], B.p[2], B.p[3]] : B.g;
+
+    // ---- céu ----
+    if (indoor) bands(B.cliff[3], B.cliff[1], 0, HZ, 8);
+    else if (kind === 'floresta' || kind === 'pantano') bands(B.sky[0], B.sky[1], 0, HZ, 8);
+    else bands(B.sky[0], B.sky[1], 0, HZ, 10);
+
+    // ---- distante e intermediária ----
+    switch (kind) {
+      case 'vale': {
+        ridge(70, 46, mix(B.sky[1], '#7a8ac8', 0.5), 11, '#ffffff');
+        for (const [mx, my] of [[60, 58], [250, 52]]) tri(mx, my, 10, my + 8, '#ffffff', '#dde8f8');
+        ridge(96, 26, mix(B.sky[1], B.g[0], 0.5), 21, mix(B.sky[1], B.g[2], 0.5));
+        for (let i = 0; i < 22; i++) blob(i * 19 + hash(i, 4) * 8, 104 + hash(i, 5) * 5, 9 + hash(i, 6) * 4, 6, mix(B.g[0], B.sky[1], 0.25));
+        for (let i = 0; i < 22; i++) blob(i * 19 + hash(i, 4) * 8 - 2, 102 + hash(i, 5) * 5, 5, 3, mix(B.g[1], B.sky[1], 0.3));
+        break;
+      }
+      case 'floresta': case 'pantano': {
+        const sw = kind === 'pantano';
+        // troncos distantes e próximos
+        for (let i = 0; i < 14; i++) { const tx = hash(i, 8) * W, tw = 6 + hash(i, 9) * 6; F(mix(B.sky[1], B.g[0], 0.55), tx, 0, tw, HZ); F(mix(B.sky[1], B.g[0], 0.4), tx, 0, 2, HZ); }
+        for (let i = 0; i < 7; i++) { const tx = hash(i, 18) * W, tw = 10 + hash(i, 19) * 8; F(mix(B.g[0], '#1a1410', 0.5), tx, 0, tw, HZ + 4); F(mix(B.g[0], B.p[1], 0.4), tx + 2, 0, 2, HZ + 4); for (let k = 10; k < HZ; k += 14) F(mix(B.g[0], '#000', 0.4), tx + tw - 3, k, 2, 5); }
+        // copa no topo
+        for (let i = 0; i < 26; i++) blob(i * 16 + hash(i, 2) * 6, 4 + hash(i, 3) * 8, 14, 11, B.g[0]);
+        for (let i = 0; i < 26; i++) blob(i * 16 + hash(i, 2) * 6 - 3, 2 + hash(i, 3) * 8, 7, 5, B.g[1]);
+        if (!sw) { // raios de luz
+          x.fillStyle = 'rgba(255,250,200,0.10)';
+          for (const rx0 of [70, 180, 300]) { x.beginPath(); x.moveTo(rx0, 0); x.lineTo(rx0 + 18, 0); x.lineTo(rx0 + 58, HZ); x.lineTo(rx0 + 34, HZ); x.fill(); }
+        } else { // árvores mortas e névoa em faixas
+          const dead = '#3a3a34', dl = '#5a5a4a';
+          for (const [tx, th] of [[110, 70], [250, 84], [340, 60]]) {
+            F(dead, tx, HZ - th, 6, th); F(dl, tx, HZ - th, 1, th);
+            for (const [bx, by, bw, d] of [[0, 12, 16, -1], [6, 22, 18, 1], [0, 34, 12, -1]]) for (let k = 0; k < bw; k++) F(dead, tx + bx + d * k, HZ - th + by - Math.floor(k / 3), 2, 2);
+          }
+          for (let i = 0; i < 4; i++) { x.fillStyle = 'rgba(210,230,210,' + (0.10 + i * 0.03) + ')'; for (let xx = 0; xx < W; xx += 2) x.fillRect(xx, 40 + i * 18 + Math.round(Math.sin(xx * 0.04 + i) * 3), 2, 6); }
+        }
+        if (sw) { F(B.water[1], 0, HZ - 10, W, 10); for (let i = 0; i < 30; i++) F(B.water[3], hash(i, 31) * W, HZ - 9 + hash(i, 32) * 8, 4 + hash(i, 33) * 6, 1); F('rgba(200,220,200,0.18)', 0, HZ - 24, W, 14); }
+        else ridge(108, 10, B.g[0], 41, B.g[1]);
+        break;
+      }
+      case 'costa': {
+        F(mix(B.water[2], B.sky[1], 0.4), 0, 84, W, 4);
+        F(B.water[2], 0, 88, W, HZ - 88);
+        for (let i = 0; i < 60; i++) { const yy = 88 + hash(i, 3) * (HZ - 90); F(i % 3 ? B.water[3] : '#ffffff', hash(i, 4) * W, yy, 2 + hash(i, 5) * 8, 1); }
+        blob(300, 86, 26, 6, mix(B.g[1], B.sky[1], 0.4)); blob(300, 82, 12, 4, mix(B.g[2], B.sky[1], 0.4));
+        F(B.water[3], 0, HZ - 2, W, 1); F('#ffffff', 0, HZ - 1, W, 1);
+        prop('palm', 0.1, -6, HZ - 38); prop('palm', 0.6, 24, HZ - 34); prop('palm', 0.3, W - 40, HZ - 40);
+        break;
+      }
+      case 'deserto': {
+        blob(300, 38, 15, 15, '#fff2b0'); blob(300, 38, 12, 12, '#ffe070');
+        tri(230, 58, 40, HZ - 6, '#f0c47a', '#b87848'); for (let yy = 66; yy < HZ - 6; yy += 6) F('rgba(90,50,30,0.25)', 230 - (yy - 58) / (HZ - 64) * 40, yy, (yy - 58) / (HZ - 64) * 80, 1);
+        tri(150, 82, 22, HZ - 6, mix('#f0c47a', B.sky[1], 0.3), mix('#b87848', B.sky[1], 0.3));
+        for (let L = 0; L < 3; L++) { const base = 96 + L * 8, col = [mix(B.g[2], B.sky[1], 0.35), B.g[2], B.g[1]][L]; for (let xx = 0; xx < W; xx++) { const yy = base + Math.sin(xx * 0.03 + L * 2) * 4 + Math.sin(xx * 0.07 + L) * 2; F(col, xx, yy, 1, H); F(B.g[3], xx, yy, 1, 1); } }
+        prop('cactus', 0.1, 12, HZ - 30); prop('cactus', 0.9, W - 44, HZ - 34);
+        break;
+      }
+      case 'picos': {
+        const pk = ridge(58, 70, mix(B.cliff[1], B.sky[1], 0.3), 51, '#ffffff');
+        for (let i = 0; i < pk.length; i += 2) if (pk[i][1] < 66) F('#f4f8ff', pk[i][0], pk[i][1], 7, (66 - pk[i][1]) * 0.6 + 2);
+        ridge(92, 30, mix(B.cliff[2], B.sky[1], 0.25), 57, '#ffffff');
+        for (let i = 0; i < 9; i++) prop('pine', hash(i, 7), i * 46 - 10 + hash(i, 8) * 14, HZ - 40 + hash(i, 9) * 6);
+        break;
+      }
+      case 'vulcao': {
+        tri(200, 30, 90, HZ, '#4a2030', '#2a1020'); F('#ff9a2a', 188, 30, 24, 3); F('#ffe060', 194, 30, 12, 1);
+        for (const [sx, d] of [[196, -1], [205, 1]]) for (let yy = 33; yy < HZ; yy++) { const xx = sx + d * (yy - 33) * 0.35 + Math.sin(yy * 0.3) * 2; F(yy % 9 < 6 ? '#e84a1a' : '#ff9a2a', xx, yy, 2, 1); }
+        x.fillStyle = 'rgba(80,60,70,0.35)'; for (let i = 0; i < 6; i++) blob(200 + i * 9 - 20, 22 - i * 4, 14 + i * 2, 6, 'rgba(70,50,60,0.45)');
+        ridge(100, 22, B.g[0], 61, B.g[2]);
+        F(B.water[1], 0, HZ - 6, W, 6); for (let i = 0; i < 40; i++) F(i % 2 ? B.water[3] : B.water[2], hash(i, 61) * W, HZ - 6 + hash(i, 62) * 5, 3 + hash(i, 63) * 6, 1);
+        F('rgba(255,120,40,0.18)', 0, HZ - 18, W, 12);
+        break;
+      }
+      case 'ceu': {
+        // castelo distante
+        const cc = mix('#8a84c8', B.sky[1], 0.35), cl = mix('#b8b4e8', B.sky[1], 0.35), roof = mix('#e86a8a', B.sky[1], 0.4);
+        F(cc, 250, 60, 70, 40); for (let k = 0; k < 70; k += 8) F(cc, 250 + k, 56, 5, 4);
+        for (const [tx, th] of [[244, 50], [282, 64], [318, 46]]) { F(cl, tx, 100 - th, 12, th); tri(tx + 6, 100 - th - 14, 8, 100 - th, roof, mix(roof, '#4a447a', 0.3)); F('#ffe070', tx + 4, 100 - th + 8, 3, 4); }
+        // ilhas flutuantes
+        for (const [ix, iy, r] of [[70, 50, 22], [150, 74, 12]]) { blob(ix, iy, r, 4, mix(B.g[1], B.sky[1], 0.2)); tri(ix, iy, r * 0.8, iy + r * 0.8, mix(B.cliff[1], B.sky[1], 0.2), mix(B.cliff[0], B.sky[1], 0.2)); }
+        // mar de nuvens
+        for (let i = 0; i < 30; i++) blob(i * 14 + hash(i, 4) * 6, HZ - 6 + hash(i, 5) * 4, 14, 8, '#f4f4ff');
+        for (let i = 0; i < 30; i++) blob(i * 14 + hash(i, 4) * 6 + 3, HZ - 2 + hash(i, 5) * 4, 12, 6, '#dcdcf4');
+        break;
+      }
+      case 'gruta': case 'masmorra': {
+        ridge(68, 40, B.cliff[2], 3, B.cliff[1]); ridge(94, 26, B.cliff[1], 7, B.cliff[2]);
+        // estalactites
+        for (let i = 0; i < 18; i++) { const sx = hash(i, 11) * W, len = 10 + hash(i, 12) * 26; tri(sx, 0, 4 + hash(i, 13) * 4, len, B.cliff[1], B.cliff[0]); }
+        for (let i = 0; i < 18; i++) { const sx = hash(i, 11) * W; F(B.cliff[3], sx - 6, 0, 12, 3); }
+        F(B.cliff[3], 0, 0, W, 4);
+        if (kind === 'gruta') { prop('crystal', 0.1, 20, HZ - 40); prop('crystal', 0.6, W - 50, HZ - 44); prop('crystal', 0.35, 150, HZ - 46); }
+        else { for (const tx of [40, W - 60]) { F(B.cliff[0], tx, 30, 20, HZ - 30); F(B.cliff[2], tx + 2, 30, 4, HZ - 30); F(B.cliff[3], tx - 2, 26, 24, 5); F('#ff9a2a', tx + 8, 50, 4, 6); F('#ffe060', tx + 9, 48, 2, 3); } }
+        for (let i = 0; i < 40; i++) F(B.acc[i % 3], hash(i, 3) * W, 6 + hash(i, 9) * 90, 1, 1);
+        break;
+      }
+      case 'casa': {
+        for (let k = 0; k < W; k += 12) { F(B.cliff[1], k, 0, 11, HZ); F(B.cliff[2], k, 0, 2, HZ); }
+        F('#7a5a3a', 0, HZ - 10, W, 10); F('#5a3a20', 0, HZ - 1, W, 1);
+        F('#5a3a20', 150, 24, 84, 54); F('#9ad8ff', 154, 28, 76, 46); F('#d8f4ff', 154, 28, 22, 18); F('#5a3a20', 190, 28, 4, 46); F('#5a3a20', 154, 50, 76, 3);
+        break;
+      }
+      default: ridge(80, 50, mix(B.sky[1], B.cliff[1], 0.45), 11); ridge(100, 30, mix(B.sky[1], B.g[0], 0.55), 21);
     }
-    // chão
-    // chão com faixas de perspectiva (mais largas perto da câmera)
-    let yy = horizon, band = 0;
-    while (yy < H) { const hgt = 2 + Math.floor((yy - horizon) / 10); x.fillStyle = band % 2 ? B.g[1] : B.g[2]; x.fillRect(0, yy, W, hgt); yy += hgt; band++; }
-    for (let y = horizon + 2; y < H; y += 2) { const sc = 1 + (y - horizon) / 24; for (let i = 0; i < 10; i++) { const tx = (hash(i, y) * W) | 0; x.fillStyle = B.g[3]; x.fillRect(tx, y, Math.round(sc), 1); x.fillStyle = B.g[0]; x.fillRect(tx + 1, y + 1, Math.round(sc * 2), 1); } }
-    // arbustos e pedras de canto (moldura)
-    const tuft = (cx, cy, s) => { for (let k = 0; k < 5; k++) { x.fillStyle = B.g[0]; x.fillRect(cx + k * s - 1, cy - (k % 2 ? 3 : 5) * s, s + 1, (k % 2 ? 3 : 5) * s + 1); x.fillStyle = B.g[2]; x.fillRect(cx + k * s, cy - (k % 2 ? 3 : 5) * s, Math.max(1, s - 1), 2); } };
-    tuft(-4, horizon + 30, 2); tuft(W - 30, horizon + 20, 2); tuft(W - 60, H - 4, 3); tuft(W * 0.45 | 0, horizon + 12, 1);
-    x.fillStyle = B.g[3]; x.fillRect(0, horizon, W, 1); x.fillStyle = 'rgba(255,255,255,0.15)'; x.fillRect(0, horizon - 1, W, 1);
-    // plataformas elípticas
+
+    // ---- chão em perspectiva ----
+    let yy = HZ, band = 0;
+    while (yy < H) { const hgt = 2 + Math.floor((yy - HZ) / 9); F(band % 2 ? gnd[1] : gnd[2], 0, yy, W, hgt); yy += hgt; band++; }
+    for (let y2 = HZ + 2; y2 < H; y2 += 2) {
+      const sc = 1 + (y2 - HZ) / 26;
+      for (let i = 0; i < 9; i++) { const tx = (hash(i, y2) * W) | 0; F(gnd[3], tx, y2, Math.round(sc), 1); F(gnd[0], tx + 1, y2 + 1, Math.round(sc * 2), 1); }
+    }
+    F(gnd[0], 0, HZ, W, 1); F('rgba(255,255,255,0.16)', 0, HZ - 1, W, 1);
+    // ---- objetos de canto (moldura) ----
+    const mush = (mx, my, s) => { F(mix(B.cliff[2], '#ffffff', 0.4), mx - s, my - 3 * s, 2 * s, 3 * s); blob(mx, my - 3 * s, 4 * s, 2 * s, '#c84a5a'); blob(mx - s, my - 3.5 * s, 2 * s, s, '#e87a7a'); F('#ffffff', mx - 2 * s, my - 4 * s, s, s); F('#ffffff', mx + s, my - 3 * s, s, s); };
+    const rock = (rx, ry, s, col) => { blob(rx, ry, 7 * s, 4 * s, col[3]); blob(rx, ry - 1, 6 * s, 3 * s, col[1]); blob(rx - 2 * s, ry - 2 * s, 3 * s, 1.5 * s, col[2]); };
+    const tuft = (cx, cy, s, g) => { for (let k = 0; k < 5; k++) { F(g[0], cx + k * s - 1, cy - (k % 2 ? 3 : 5) * s, s + 1, (k % 2 ? 3 : 5) * s + 1); F(g[2], cx + k * s, cy - (k % 2 ? 3 : 5) * s, Math.max(1, s - 1), 2); } };
+    if (kind === 'floresta' || kind === 'pantano') {
+      F('#5a3a24', -4, H - 34, 70, 12); F('#7a5234', -4, H - 34, 70, 3); blob(66, H - 28, 4, 6, '#a87a50'); blob(66, H - 28, 2, 3, '#7a5234');
+      mush(W - 40, HZ + 26, 2); mush(W - 24, HZ + 22, 1); mush(20, HZ + 14, 1);
+      if (kind === 'pantano') for (let i = 0; i < 6; i++) { F('#4a6a3a', W - 90 + i * 6, HZ + 8 - (i % 3) * 4, 1, 14 + (i % 3) * 4); F('#7a5a3a', W - 90 + i * 6, HZ + 6 - (i % 3) * 4, 2, 4); }
+    } else if (kind === 'costa') {
+      for (let i = 0; i < 4; i++) { const sx = 30 + i * 90 + hash(i, 1) * 30, sy = HZ + 20 + hash(i, 2) * 60; F('#f8b0c0', sx, sy, 4, 3); F('#ffffff', sx, sy, 2, 1); F('#c87890', sx + 1, sy + 3, 3, 1); }
+      rock(W - 30, HZ + 30, 1, B.cliff);
+    } else if (kind === 'deserto') { rock(30, HZ + 22, 1, B.cliff); F('#f0f0e0', W - 70, HZ + 30, 10, 2); F('#f0f0e0', W - 66, HZ + 28, 2, 6); }
+    else if (kind === 'picos') { rock(24, HZ + 22, 1, B.cliff); F('#ffffff', 14, HZ + 16, 16, 2); rock(W - 40, HZ + 36, 1, B.cliff); F('#ffffff', W - 50, HZ + 30, 18, 2); }
+    else if (kind === 'vulcao') { rock(26, HZ + 24, 1, B.cliff); rock(W - 34, HZ + 40, 1, B.cliff); for (let i = 0; i < 5; i++) F('#ff9a2a', 60 + i * 70 + hash(i, 4) * 20, HZ + 10 + hash(i, 5) * 80, 2, 1); }
+    else if (kind === 'gruta' || kind === 'masmorra') { rock(24, HZ + 20, 1, B.cliff); rock(W - 30, HZ + 34, 1, B.cliff); }
+    else if (kind === 'vale') { tuft(-4, HZ + 30, 2, B.g); tuft(W - 30, HZ + 20, 2, B.g); for (let i = 0; i < 8; i++) { const fx = hash(i, 71) * W, fy = HZ + 6 + hash(i, 72) * 90; F(B.g[0], fx, fy + 1, 1, 2); F(B.acc[i % 2], fx - 1, fy, 3, 1); F(B.acc[i % 2], fx, fy - 1, 1, 3); F('#ffe860', fx, fy, 1, 1); } }
+
+    // ---- plataformas elípticas com espessura ----
+    const top = kind === 'costa' ? gnd : kind === 'ceu' ? ['#c8c4ec', '#e4e4fa', '#f4f4ff', '#ffffff'] : B.g;
+    const side = kind === 'ceu' ? ['#9a94cc', '#b8b4e0'] : [B.cliff[3], B.cliff[1]];
     const plat = (cx, cy, rx, ry) => {
-      for (let yy = -ry; yy <= ry; yy++) { const w = Math.round(rx * Math.sqrt(1 - (yy / ry) ** 2)); x.fillStyle = yy < -ry * 0.4 ? B.g[3] : yy < ry * 0.3 ? B.g[2] : B.g[0]; x.fillRect(cx - w, cy + yy, w * 2, 1); }
-      x.fillStyle = B.g[3]; for (let i = -rx + 6; i < rx - 6; i += 7) x.fillRect(cx + i, cy - ry + 2 + ((i * 7) & 1), 2, 1);
-      x.fillStyle = 'rgba(30,20,60,0.25)'; x.fillRect(cx - rx + 8, cy + ry - 2, rx * 2 - 16, 2);
+      for (let k = 4; k >= 1; k--) for (let y2 = 0; y2 <= ry; y2++) { const w = Math.round(rx * Math.sqrt(1 - (y2 / ry) ** 2)); F(k > 2 ? side[0] : side[1], cx - w, cy + y2 + k, w * 2, 1); }
+      F('rgba(30,20,60,0.25)', cx - rx + 10, cy + ry + 5, rx * 2 - 20, 2);
+      for (let y2 = -ry; y2 <= ry; y2++) { const w = Math.round(rx * Math.sqrt(1 - (y2 / ry) ** 2)); F(y2 < -ry * 0.5 ? top[3] : y2 < ry * 0.25 ? top[2] : top[1], cx - w, cy + y2, w * 2, 1); }
+      for (let y2 = -ry; y2 <= ry; y2++) { const w = Math.round(rx * Math.sqrt(1 - (y2 / ry) ** 2)); F(top[3], cx - w, cy + y2, 1, 1); F(top[0], cx + w - 1, cy + y2, 1, 1); }
+      for (let i = -rx + 8; i < rx - 8; i += 6) { const h2 = 1 + ((i * 7) & 1); F(top[0], cx + i, cy - ry * 0.2 + ((i * 13) % 5), 2, 1); F(top[3], cx + i + 3, cy + ((i * 5) % 6) - 2, 1, h2); }
     };
     plat(Math.round(W * 0.72), 98, 64, 14);
-    plat(Math.round(W * 0.21), 158, 70, 14);
+    plat(Math.round(W * 0.21), 158, 74, 15);
     bgCache[biome] = c; return c;
+  }
+  // camada animada por cima do fundo: nuvens que andam e partículas do bioma (sem estado)
+  function bgAnim(ctx, biome, t) {
+    const B = Tiles.BIOMES[biome] || Tiles.BIOMES.vale, kind = bgKind(biome);
+    const F = (col, X, Y, w, h) => { ctx.fillStyle = col; ctx.fillRect(Math.round(X), Math.round(Y), w, h); };
+    if (['vale', 'costa', 'deserto', 'picos', 'ceu'].includes(kind)) {
+      for (let i = 0; i < 4; i++) {
+        const cx = ((hash(i, 5) * (W + 80) + t * (3 + i * 1.5)) % (W + 80)) - 40, cy = 10 + hash(i, 6) * 36;
+        F('rgba(255,255,255,0.85)', cx, cy, 30, 5); F('rgba(255,255,255,0.85)', cx + 6, cy - 3, 16, 4); F('rgba(255,255,255,0.85)', cx + 18, cy - 5, 8, 3); F('rgba(200,210,240,0.6)', cx + 2, cy + 5, 26, 1);
+      }
+    }
+    const P = { floresta: ['#e6f27a', 'firefly'], pantano: ['#e6f27a', 'firefly'], picos: ['#ffffff', 'snow'], vulcao: ['#ff9a2a', 'ember'], gruta: ['#8ae8ff', 'spark'], ceu: ['#fff6a0', 'spark'], costa: ['#ffffff', 'glint'], vale: ['#f8b0c8', 'petal'] }[kind];
+    if (!P) return;
+    for (let i = 0; i < 14; i++) {
+      const a = hash(i, 17), b = hash(i, 23);
+      let px, py, on = true;
+      if (P[1] === 'snow') { px = (a * W + Math.sin(t + i) * 8) % W; py = (b * H + t * (14 + i % 4 * 5)) % H; }
+      else if (P[1] === 'ember') { px = (a * W + Math.sin(t * 2 + i) * 6) % W; py = H - ((b * H + t * (16 + i % 3 * 8)) % H); }
+      else if (P[1] === 'petal') { px = (a * W + t * 12) % W; py = (b * HZ + t * 6 + Math.sin(t * 2 + i) * 6) % H; }
+      else if (P[1] === 'glint') { px = a * W; py = 90 + b * 24; on = Math.sin(t * 3 + i * 7) > 0.7; }
+      else { px = a * W + Math.sin(t * 0.8 + i) * 10; py = 20 + b * (HZ + 40) + Math.cos(t * 0.6 + i) * 8; on = Math.sin(t * 2 + i * 3) > -0.2; }
+      if (!on) continue;
+      F(P[0], px, py, P[1] === 'snow' && i % 3 === 0 ? 2 : 1, 1);
+      if (P[1] === 'firefly' || P[1] === 'spark') { ctx.fillStyle = 'rgba(255,250,180,0.35)'; ctx.fillRect(Math.round(px) - 1, Math.round(py), 3, 1); ctx.fillRect(Math.round(px), Math.round(py) - 1, 1, 3); }
+      if (P[1] === 'petal') F('#ffffff', px + 1, py, 1, 1);
+    }
   }
   function mix(a, b, k) { const A = Gfx.rgb(a), B2 = Gfx.rgb(b); return `rgb(${A.map((v, i) => Math.round(v + (B2[i] - v) * k)).join(',')})`; }
 
@@ -615,6 +766,7 @@
     // ---------- Desenho ----------
     render(ctx) {
       ctx.drawImage(background(this.biome), 0, 0);
+      bgAnim(ctx, this.biome, this.t);
       const P = Game.p, h = this.hero, st = this.st;
       const frame = Math.floor(this.t * 2) % 2;
       // inimigos
@@ -644,17 +796,18 @@
       }
       // heroína
       const hp = this.heroPos();
-      let hs = Hero.battleSprite(P.look, P.equip, h.pose === 'attack' ? 'attack' : h.pose === 'hurt' ? 'hurt' : 'idle');
+      let hs = Hero.battleSprite(P.look, P.equip, h.pose === 'attack' ? 'attack' : h.pose === 'hurt' ? 'hurt' : 'idle', P.gender);
       if (h.flash > 0 && h.flash % 2 === 0) hs = Gfx.silhouette(hs, '#ff8a8a');
       const breath = frame && h.pose === 'idle' ? 1 : 0;
-      ctx.drawImage(hs, hp.x - 24, hp.y - 58 + breath);
-      if (h.defending) { ctx.globalAlpha = 0.5 + Math.sin(this.t * 8) * 0.2; ctx.strokeStyle = '#8ad8ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(hp.x, hp.y - 30, 30, 34, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+      ctx.fillStyle = 'rgba(30,20,60,0.28)'; ctx.fillRect(hp.x - 16, hp.y - 1, 28, 2); ctx.fillRect(hp.x - 13, hp.y + 1, 22, 1);
+      ctx.drawImage(hs, hp.x - 30, hp.y - hs.height + 2 + breath);
+      if (h.defending) { ctx.globalAlpha = 0.5 + Math.sin(this.t * 8) * 0.2; ctx.strokeStyle = '#8ad8ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(hp.x, hp.y - 38, 32, 42, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
       if (st.aura) for (let i = 0; i < 4; i++) { const a = this.t * 2 + i * 1.6; ctx.fillStyle = '#fff6a0'; ctx.fillRect(Math.round(hp.x + Math.cos(a) * 26), Math.round(hp.y - 30 + Math.sin(a * 1.3) * 26), 1, 1); }
-      if (h.sleep) Font.draw(ctx, 'Zz', hp.x + 16, hp.y - 66 - Math.round(this.t * 6) % 6, '#ffffff', '#241a30');
+      if (h.sleep) Font.draw(ctx, 'Zz', hp.x + 16, hp.y - 84 - Math.round(this.t * 6) % 6, '#ffffff', '#241a30');
       // Pipoca
       if (P.flags.pipoca && window.Creatures && Creatures.defs.pipoca) {
         const ps = Creatures.battle('pipoca', frame);
-        ctx.drawImage(ps, hp.x + 34, hp.y - ps.height - 2 + Math.round(Math.sin(this.t * 3) * 2));
+        ctx.drawImage(ps, hp.x + 42, hp.y - ps.height - 2 + Math.round(Math.sin(this.t * 3) * 2));
       }
       // bloqueio
       if (this.block) {
