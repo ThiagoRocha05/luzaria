@@ -617,11 +617,13 @@
     },
     drawDark(ctx, ox, Y) {
       const c = this.darkCanvas || (this.darkCanvas = Gfx.makeCanvas(W, H)); const x = c.getContext('2d');
-      x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(10,8,24,0.82)'; x.fillRect(0, 0, W, H);
-      x.globalCompositeOperation = 'destination-out';
-      const lights = [{ x: this.player.px + 8, y: this.player.py + 4, r: Game.p.abilities.luz ? 72 : 30 }];
-      this.ents.forEach(e => { if (e.kind === 'torch' && e.lit) lights.push({ x: e.px + 8, y: e.py + 4, r: 44 }); });
-      for (const l of lights) for (const [rr, a] of [[l.r, 0.35], [l.r * 0.75, 0.6], [l.r * 0.5, 1]]) { x.fillStyle = `rgba(0,0,0,${a})`; x.beginPath(); x.arc(l.x + ox, l.y + Y, rr, 0, Math.PI * 2); x.fill(); }
+      const lc = this.lightCanvas || (this.lightCanvas = Gfx.makeCanvas(W, H)); const lx = lc.getContext('2d');
+      lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, W, H); lx.globalCompositeOperation = 'lighten';
+      const lights = [{ x: this.player.px + 8, y: this.player.py + 4, r: Game.p.abilities.luz ? 84 : 44 }];
+      this.ents.forEach(e => { if (e.kind === 'torch' && e.lit) lights.push({ x: e.px + 8, y: e.py + 4, r: 48 }); if (e.kind === 'fountain') lights.push({ x: e.px + 8, y: e.py + 8, r: 26 }); });
+      for (const l of lights) for (const [rr, a] of [[l.r, 0.45], [l.r * 0.72, 0.75], [l.r * 0.45, 1]]) { lx.fillStyle = `rgba(255,255,255,${a})`; lx.beginPath(); lx.arc(Math.round(l.x + ox), Math.round(l.y + Y), Math.round(rr), 0, Math.PI * 2); lx.fill(); }
+      x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(10,8,28,0.72)'; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = 'destination-out'; x.drawImage(lc, 0, 0);
       ctx.drawImage(c, 0, 0);
     },
     pipocaPos() {

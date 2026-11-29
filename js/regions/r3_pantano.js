@@ -147,6 +147,7 @@
     await G.say('Rainha Chuvisca', 'Mas o Rei Pinça, na Costa, não dorme nunca!', { sprite: 'chuvisca' });
     await G.say('Rainha Chuvisca', 'Lá, a maré é minha. Tchauzinho!', { sprite: 'chuvisca' });
     G.removeNpc('chuv'); G.sfx('back');
+    await G.pipoca('Você ouviu? Ela foi embora cantarolando... uma música bem triste.');
     await G.pipoca('Ela fugiu de novo! Vamos para a Costa das Conchas!');
     await G.pipoca('Aquele caminho iluminado leva de volta para fora.');
     G.heal(); G.save();
@@ -209,12 +210,12 @@
       npcs: [
         faisca('faisca1', 3, 2),
         { id: 'lanterninha_npc', name: 'Lanterninha', sprite: 'lanterninha', x: 17, y: 2, if: P => !P.flags.lant3, talk: async (G) => {
-          await G.say('Lanterninha', 'Fffff! Essa lanterna é MINHA! A névoa disse!', { sprite: 'lanterninha' });
+          await G.say('Lanterninha', 'Fffff! Essa lanterna brilha tanto... deixa ela comigo!', { sprite: 'lanterninha' });
           await G.pipoca('Ela pegou uma lanterna da vila! Vamos libertar ela!');
           const r = await G.battle([{ type: 'lanterninha', lvl: 15 }, { type: 'lanterninha', lvl: 14 }]);
           if (r !== 'win') return;
           G.removeNpc('lanterninha_npc');
-          await G.say('Lanterninha', 'Ufa! A névoa saiu. Desculpa pela bagunça!', { sprite: 'lanterninha' });
+          await G.say('Lanterninha', 'Fiu! Que alívio. Toma, a luz é de todo mundo.', { sprite: 'lanterninha' });
           await G.say('Lanterninha', 'Leve a lanterna de volta para a vila.', { sprite: 'lanterninha' });
           G.set('lant3'); await G.give('lanterna');
         } },

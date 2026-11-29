@@ -689,7 +689,7 @@
   async function winDragao(G) {
     G.world.busy = true;
     steam(11, 5, 30); await G.wait(0.4);
-    await G.say(fuma.name, 'Cof... ufa. A névoa saiu. Minha cabeça clareou.', fuma);
+    await G.say(fuma.name, 'Cof cof... primo Pipoca? Que saudade! Desculpa a fumaceira.', fuma);
     await G.say(fuma.name, 'Pipoca? Priminho pequenininho? É você mesmo?', fuma);
     await G.pipoca('Sou eu! Você estava tão cinza e tão triste...');
     await G.say(fuma.name, 'A Chuvisca disse que todo mundo odeia fumaça.', fuma);

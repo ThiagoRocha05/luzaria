@@ -25,12 +25,15 @@
   const isWaterLike = ch => ch === '~';
 
   function hsh(x, y, s) { return hash(x, y, s); }
+  const mixCache = {};
+  function mixc(a, b, k) { const key = a + b + k; if (mixCache[key]) return mixCache[key]; const A = Gfx.rgb(a), B2 = Gfx.rgb(b); return (mixCache[key] = `rgb(${A.map((v, i) => Math.round(v + (B2[i] - v) * k)).join(',')})`); }
   function px(ctx, c, x, y, w = 1, h = 1) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
 
   // ---- Chão ----
   function drawGround(ctx, B, x, y, tx, ty, seed) {
     const g = B.g;
-    px(ctx, g[1], x, y, TS, TS);
+    const patch = hsh(tx >> 2, ty >> 2, seed + 40);
+    px(ctx, patch < 0.3 ? mixc(g[1], g[0], 0.18) : patch > 0.75 ? mixc(g[1], g[2], 0.22) : g[1], x, y, TS, TS);
     // manchas de variação
     const v = hsh(tx, ty, seed);
     if (v < 0.35) { px(ctx, g[2], x + ((v * 97) | 0) % 10, y + ((v * 53) | 0) % 10, 5, 3); px(ctx, g[2], x + ((v * 31) | 0) % 12 + 1, y + ((v * 71) | 0) % 9 + 3, 3, 2); }
@@ -176,7 +179,7 @@
 
   // ---- Objetos altos (copas na camada de cima) ----
   function treeCanvas(kind, B, v) {
-    const key = kind + B.g.join() + (v * 3 | 0);
+    const key = kind + B.g.join() + (v * 4 | 0);
     if (treeCache[key]) return treeCache[key];
     let S = [], w = 32, h = 44;
     const R = Gfx.ramp;
@@ -184,7 +187,8 @@
     const trunk = R(25, 40, 32);
     if (kind === 'round' || kind === 'big') {
       S.push({ t: 'r', x: 13, y: 28, w: 6, h: 14, ramp: trunk, z: 1 });
-      const blobs = kind === 'big' ? [[16, 14, 13, 11], [8, 20, 8, 7], [24, 20, 8, 7], [16, 24, 11, 6], [11, 10, 6, 6], [21, 9, 7, 6]] : [[16, 15, 12, 10], [9, 21, 7, 6], [23, 21, 7, 6], [16, 24, 10, 5]];
+      const j = (k) => Math.round((hash(k, (v * 97) | 0, 3) - 0.5) * 4);
+      const blobs = (kind === 'big' ? [[16, 14, 13, 11], [8, 20, 8, 7], [24, 20, 8, 7], [16, 24, 11, 6], [11, 10, 6, 6], [21, 9, 7, 6]] : [[16, 15, 12, 10], [9, 21, 7, 6], [23, 21, 7, 6], [16, 24, 10, 5]]).map((b, k) => [b[0] + j(k), b[1] + j(k + 9), b[2] + (k ? j(k + 4) / 2 : 0), b[3]]);
       blobs.forEach((b, i) => S.push({ t: 'e', x: b[0], y: b[1], rx: b[2], ry: b[3], ramp: gr, z: 2 + (i === 0 ? 1 : 0) }));
       if (kind === 'big' && v > 0.5) S.push({ t: 'e', x: 21, y: 15, rx: 2, ry: 2, solid: B.acc[0], z: 5 });
     } else if (kind === 'pine') {

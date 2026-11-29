@@ -51,9 +51,14 @@
       for (let i = 0; i < 5; i++) { const cx = hash(i, 5) * W, cy = 15 + hash(i, 6) * 40; x.fillStyle = 'rgba(255,255,255,0.75)'; x.fillRect(cx, cy, 30, 5); x.fillRect(cx + 6, cy - 3, 16, 4); x.fillStyle = 'rgba(255,255,255,0.4)'; x.fillRect(cx + 2, cy + 5, 26, 1); }
     }
     // chão
-    x.fillStyle = indoor ? B.g[1] : B.g[1]; x.fillRect(0, horizon, W, H - horizon);
-    for (let y = horizon; y < H; y += 3) for (let i = 0; i < 12; i++) { x.fillStyle = (i + y) % 2 ? B.g[2] : B.g[0]; x.fillRect((hash(i, y) * W) | 0, y, 4 + ((y - horizon) / 8 | 0), 1); }
-    x.fillStyle = B.g[3]; x.fillRect(0, horizon, W, 1);
+    // chão com faixas de perspectiva (mais largas perto da câmera)
+    let yy = horizon, band = 0;
+    while (yy < H) { const hgt = 2 + Math.floor((yy - horizon) / 10); x.fillStyle = band % 2 ? B.g[1] : B.g[2]; x.fillRect(0, yy, W, hgt); yy += hgt; band++; }
+    for (let y = horizon + 2; y < H; y += 2) { const sc = 1 + (y - horizon) / 24; for (let i = 0; i < 10; i++) { const tx = (hash(i, y) * W) | 0; x.fillStyle = B.g[3]; x.fillRect(tx, y, Math.round(sc), 1); x.fillStyle = B.g[0]; x.fillRect(tx + 1, y + 1, Math.round(sc * 2), 1); } }
+    // arbustos e pedras de canto (moldura)
+    const tuft = (cx, cy, s) => { for (let k = 0; k < 5; k++) { x.fillStyle = B.g[0]; x.fillRect(cx + k * s - 1, cy - (k % 2 ? 3 : 5) * s, s + 1, (k % 2 ? 3 : 5) * s + 1); x.fillStyle = B.g[2]; x.fillRect(cx + k * s, cy - (k % 2 ? 3 : 5) * s, Math.max(1, s - 1), 2); } };
+    tuft(-4, horizon + 30, 2); tuft(W - 30, horizon + 20, 2); tuft(W - 60, H - 4, 3); tuft(W * 0.45 | 0, horizon + 12, 1);
+    x.fillStyle = B.g[3]; x.fillRect(0, horizon, W, 1); x.fillStyle = 'rgba(255,255,255,0.15)'; x.fillRect(0, horizon - 1, W, 1);
     // plataformas elípticas
     const plat = (cx, cy, rx, ry) => {
       for (let yy = -ry; yy <= ry; yy++) { const w = Math.round(rx * Math.sqrt(1 - (yy / ry) ** 2)); x.fillStyle = yy < -ry * 0.4 ? B.g[3] : yy < ry * 0.3 ? B.g[2] : B.g[0]; x.fillRect(cx - w, cy + yy, w * 2, 1); }
@@ -61,7 +66,7 @@
       x.fillStyle = 'rgba(30,20,60,0.25)'; x.fillRect(cx - rx + 8, cy + ry - 2, rx * 2 - 16, 2);
     };
     plat(Math.round(W * 0.72), 98, 64, 14);
-    plat(Math.round(W * 0.21), 168, 74, 16);
+    plat(Math.round(W * 0.21), 158, 70, 14);
     bgCache[biome] = c; return c;
   }
   function mix(a, b, k) { const A = Gfx.rgb(a), B2 = Gfx.rgb(b); return `rgb(${A.map((v, i) => Math.round(v + (B2[i] - v) * k)).join(',')})`; }
@@ -160,7 +165,7 @@
     },
     alive() { return this.enemies.filter(e => !e.dead && !e.removed); },
     checkWin() { return this.alive().filter(e => !e.decoy).length === 0; },
-    heroPos() { return { x: Math.round(W * 0.21) + this.hero.x, y: 164 }; },
+    heroPos() { return { x: Math.round(W * 0.21) + this.hero.x, y: 156 }; },
     async say(text, voice) {
       text = UI.fmt(text); this.msg = text; this.msgShown = 0;
       if (voice && Game.settings.voice) Voice.say(text);

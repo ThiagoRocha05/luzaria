@@ -122,15 +122,15 @@
           const P = G.p; n.mark = null;
           if (P.flags.quest_livros_done) {
             if (P.flags.pedra2) await G.say(gugu.name, 'Interessantíssimo! As folhas voltaram a ficar verdinhas!', gugu);
-            else await G.say(gugu.name, 'Ribbit! Estou relendo tudo. Interessantíssimo!', gugu);
+            else await G.say(gugu.name, 'Croac! Estou relendo tudo. Interessantíssimo!', gugu);
             return;
           }
           if (!P.flags.quest_livros) {
-            await G.say(gugu.name, 'Ribbit! Interessantíssimo... digo, que desastre!', gugu);
+            await G.say(gugu.name, 'Croac! Interessantíssimo... digo, que desastre!', gugu);
             await G.say(gugu.name, 'O vento da Chuvisca levou meus 3 livros!', gugu);
             const c = await G.choice('Procurar os livros do Gugu?', [{ label: 'Eu procuro!', icon: 'album', hue: 130 }, { label: 'Agora não', icon: 'fugir', hue: 215 }]);
             if (c === 0) { G.set('quest_livros'); G.kind(1); await G.say(gugu.name, 'Eles caíram pela floresta. Livros brilham, viu?', gugu); }
-            else await G.say(gugu.name, 'Tudo bem. Vou ler... o meu pé. Ribbit.', gugu);
+            else await G.say(gugu.name, 'Tudo bem. Vou ler... o meu pé. Croac.', gugu);
             return;
           }
           const k = livros(P);
@@ -325,7 +325,9 @@
         await G.say(chuv.name, 'Ninguém gosta de chuva. Então ninguém terá sol!', chuv);
         await G.pipoca('Ei! Devolve as Pedras do Sol agora!');
         await G.say(chuv.name, 'Nunquinha! Sem ponte, sem passagem. Tchauzinho!', chuv);
+        Gfx.Particles.burst(19 * 16 + 8, 4 * 16 + 16, 6, { colors: ['#8ac8f0', '#ffffff'], speed: 0.6, g: 0.15, life: 40 });
         await G.walkNpc('chuvisca', 'uuu', 0.15); G.removeNpc('chuvisca');
+        await G.pipoca('Ué... caiu uma lágrima dela. E nasceu uma florzinha ali.');
         // raio derruba a árvore, que vira ponte
         await G.wait(0.3);
         G.sfx('crit'); G.flash('#ffffff'); G.shake(10);
@@ -582,7 +584,7 @@
         if (!G.flag('cogumelao_visto')) {
           G.set('cogumelao_visto');
           await G.say('Cogumelão', 'Zzzz... Hã? Quem me acordou?! RONC!', { sprite: 'cogumelao' });
-          await G.say('Cogumelão', 'A névoa disse: ninguém passa! Ninguém!', { sprite: 'cogumelao' });
+          await G.say('Cogumelão', 'Cogumelos unidos! Ninguém pisa no nosso musgo!', { sprite: 'cogumelao' });
           await G.pipoca('Cuidado! Dizem que ele se divide em três!');
           await G.pipoca('O verdadeiro tem o chapéu brilhante!');
         } else await G.say('Cogumelão', 'De novo? Então toma esporo!', { sprite: 'cogumelao' });
@@ -596,7 +598,7 @@
   async function winAlfa(G) {
     G.set('alfa_livre'); G.removeNpc('alfa');
     sparkle(11, 4);
-    await G.say('Lobo Alfa', 'Auuu... a névoa saiu. Que dor de cabeça!', { sprite: alfaSprite() });
+    await G.say('Lobo Alfa', 'Auuu... minha cabeça clareou. Obrigado, filhote de gente.', { sprite: alfaSprite() });
     if (G.flag('lobinho_amigo')) {
       await G.say('Lobo Alfa', 'Você ajudou meu filhote. Leve meu colete da sorte.', { sprite: alfaSprite() });
       await G.give(Data.makeEquip('peitoral', 'prata', { rarity: 3, perk: 'regen', name: 'Colete do Lobo Alfa' }));

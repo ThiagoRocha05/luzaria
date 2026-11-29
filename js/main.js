@@ -58,8 +58,10 @@
       logoCache.c = c;
     }
     ctx.drawImage(logoCache.c, Math.round(cx - logoCache.c.width / 2), y);
-    const sx = (t * 3) % (w + 60) - 30;
-    ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(Math.round(cx - w / 2 + sx), y + 6, 2, 36);
+    const sx = (t * 2) % (w + 160) - 80;
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - w / 2, y + 4, w + 8, 44); ctx.clip(); ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; for (let k = 0; k < 44; k++) ctx.fillRect(Math.round(cx - w / 2 + sx + k * 0.5), y + 4 + k, 3, 1);
+    ctx.restore();
   }
 
   // ---------- Seleção de save ----------

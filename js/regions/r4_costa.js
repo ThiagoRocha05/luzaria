@@ -560,7 +560,7 @@
         const r = await G.battle([{ type: 'agua_viva', lvl: 19 }, { type: 'tubarao_bolha' }, { type: 'agua_viva', lvl: 19 }], { music: 'boss' });
         if (r !== 'win') return;
         G.set('tubarao_livre'); G.removeNpc('tubarao');
-        await G.say('Tubarão Bolha', 'Blub... a névoa saiu. Eu só queria brincar.', { sprite: 'tubarao_bolha' });
+        await G.say('Tubarão Bolha', 'Blub! Desculpa o susto. Eu só queria alguém para brincar.', { sprite: 'tubarao_bolha' });
         await G.say('Tubarão Bolha', 'Pode pegar a chave. Desculpa o susto!', { sprite: 'tubarao_bolha' });
       } }],
       hint: 'Derrube as águas-vivas e a bolha do tubarão estoura!',
@@ -618,7 +618,7 @@
 
   async function winPinca(G) {
     G.removeNpc('rei_npc');
-    await G.say('Rei Pinça', 'Clac... a névoa saiu. Que vergonha, que vergonha.', { sprite: 'rei_pinca' });
+    await G.say('Rei Pinça', 'Clac clac... que vergonha, que vergonha. Um rei não belisca!', { sprite: 'rei_pinca' });
     await G.say('Rei Pinça', 'Um rei de verdade devolve o que não é dele.', { sprite: 'rei_pinca' });
     G.set('pedra4'); G.set('mare_baixa'); G.set('mare_subiu'); G.sfx('levelup'); G.flash('#fff6c0');
     await UI.gotItem('Pedra do Sol!', UI.icon('sol'), '#ffd84a', 'O mar ganhou de volta o azul.');

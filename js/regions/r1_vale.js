@@ -296,7 +296,7 @@
       } }],
       triggers: [{
         x: 6, y: 1, w: 2, h: 11, once: 'javali_visto', if: P => !P.flags.pedra1, run: async G => {
-          await G.say('Javali Resmungão', 'Grrr! Esse campo é MEU! A névoa disse que é meu!', { sprite: 'javali' });
+          await G.say('Javali Resmungão', 'Grrr! Esse campo é MEU! Sai, sai, sai!', { sprite: 'javali' });
           await G.pipoca('Ele está cheio de névoa! Vamos libertar ele!');
           await G.pipoca('Lembra: quando ele avisar que vai correr, Defenda!');
           const r = await G.battle([{ type: 'javali' }], { music: 'boss' });
@@ -316,7 +316,7 @@
 
   async function winJavali(G) {
     G.removeNpc('javali_npc');
-    await G.say('Javali Resmungão', 'Ufa... a névoa saiu da minha cabeça. Desculpa!', { sprite: 'javali' });
+    await G.say('Javali Resmungão', 'Ufa... que calor na cabeça. Desculpa o mau humor!', { sprite: 'javali' });
     await G.say('Javali Resmungão', 'A Chuvisca me deu isso. Acho que é seu.', { sprite: 'javali' });
     G.set('pedra1'); G.sfx('levelup'); G.flash('#fff6c0');
     await UI.gotItem('Pedra do Sol!', UI.icon('sol'), '#ffd84a', 'Um pedacinho do sol voltou a brilhar.');
