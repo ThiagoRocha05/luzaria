@@ -19,7 +19,7 @@
     livro: { name: 'Livro do Gugu', kind: 'key', icon: 'album', desc: 'Um livro do Professor Gugu.' },
   });
   if (Data.ENEMIES) Object.assign(Data.ENEMIES, {
-    lobo_alfa: { name: 'Lobo Alfa', elem: 'planta', lvl: 11, hp: 2.4, atk: 1.05, def: 1.0, agi: 12, ai: ['boss_lobo_alfa'], region: 2 },
+    lobo_alfa: { name: 'Lobo Alfa', elem: 'planta', lvl: 10, hp: 2.4, atk: 1.0, def: 1.0, agi: 12, ai: ['boss_lobo_alfa'], region: 2 },
   });
 
   // Lobo Alfa: uiva avisando o bote (Defender deixa tonto) e chama a matilha.
@@ -38,7 +38,7 @@
       return;
     }
     if (e.turns % 3 === 1) { e.charging = true; Audio.sfx('magic'); await sc.say('Lobo Alfa: "Auuuu!" Vai dar o bote! Defenda!'); return; }
-    if (!Game.p.flags.lobinho_amigo && e.turns % 4 === 0 && sc.alive().length < 3) {
+    if (!Game.p.flags.lobinho_amigo && e.turns % 4 === 0 && sc.alive().length < 2) {
       await sc.say('O Lobo Alfa chamou a matilha!');
       const w = sc.makeEnemy('lobo_folha', Math.max(6, e.lvl - 2), sc.enemies.length); w.x = Engine.W + 40;
       sc.enemies.push(w); sc.layout(); sc.alive().forEach(o => Tween.to(o, { x: o.tx }, 0.4)); await wait(0.45);
@@ -118,7 +118,7 @@
       deco: [{ type: 'stall', x: 15, y: 8 }, { type: 'barrel', x: 20, y: 4 }, { type: 'pot', x: 1, y: 4 }],
       hint: 'O Professor Gugu parece triste. Fale com ele!',
       npcs: [
-        { id: 'gugu', ...gugu, x: 7, y: 6, mark: '!', talk: async (G, n) => {
+        { id: 'gugu', ...gugu, x: 7, y: 6, get mark() { return Game.p.flags.quest_livros ? null : '!'; }, talk: async (G, n) => {
           const P = G.p; n.mark = null;
           if (P.flags.quest_livros_done) {
             if (P.flags.pedra2) await G.say(gugu.name, 'Interessantíssimo! As folhas voltaram a ficar verdinhas!', gugu);
@@ -198,7 +198,7 @@
         { type: 'pot', x: 16, y: 2 }, { type: 'barrel', x: 15, y: 2 }, { type: 'pot', x: 16, y: 3 }, { type: 'barrel', x: 16, y: 6 }, { type: 'pot', x: 7, y: 9 }, { type: 'bed', x: 15, y: 8 },
       ],
       npcs: [
-        { id: 'nozinho', ...nozinho, x: 11, y: 5, mark: '?', talk: async (G, n) => {
+        { id: 'nozinho', ...nozinho, x: 11, y: 5, get mark() { return Game.p.flags.nozinho_troca ? null : '?'; }, talk: async (G, n) => {
           const P = G.p; n.mark = null;
           if (P.flags.nozinho_troca) {
             if (P.flags.pedra2) await G.say(nozinho.name, 'As cores voltaram! Minhas coisas ficaram mais bonitas!', nozinho);
@@ -400,7 +400,7 @@
         await G.pipoca('Escuro? Eu tenho medo de escuro... Atchim!');
         await G.pipoca('Mas com você eu vou! Corte os espinhos a leste!');
       },
-      hint: 'A Toca é aquela gruta no paredão. Os espinhos a leste precisam de espada forte.',
+      hint: 'A Toca fica entre as tochas. Espinhos pedem espada forte!',
     },
   });
   // ---------------- Toca das Raízes (masmorra) ----------------
@@ -485,7 +485,7 @@
           await G.say('Lobo Alfa', 'Grrr! Quem entrou no meu covil?', { sprite: alfaSprite() });
           await G.pipoca('Ele é enorme! E cheio de névoa!');
         } else await G.say('Lobo Alfa', 'Voltou? Grrr! Auuuu!', { sprite: alfaSprite() });
-        const list = [{ type: 'lobo_alfa', lvl: 11 }];
+        const list = [{ type: 'lobo_alfa', lvl: 10 }];
         if (G.flag('lobinho_amigo')) {
           G.world.ents.push({ kind: 'npc', id: 'lobinho2', ...lobinho, x: 11, y: 7, px: 11 * 16, py: 7 * 16, dir: 'up', solid: true, anim: 0 });
           await G.say(lobinho.name, 'Papai! Foi {ele|ela} que tirou meu espinho!', lobinho);
@@ -494,7 +494,7 @@
           G.removeNpc('lobinho2');
         } else {
           await G.say('Lobo Alfa', 'Matilha! Auuuu!', { sprite: alfaSprite() });
-          list.push({ type: 'lobo_folha', lvl: 9 }, { type: 'lobo_folha', lvl: 9 });
+          list.push({ type: 'lobo_folha', lvl: 8 });
         }
         await G.pipoca('Quando ele uivar, Defenda!');
         const r = await G.battle(list, { music: 'boss' });
