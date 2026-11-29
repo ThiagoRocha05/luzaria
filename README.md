@@ -24,7 +24,10 @@ Cada criança tem sua aventura em um dos 4 espaços da tela inicial. O jogo salv
 ## O que tem nesta versão
 
 - Criação de personagem: menino ou menina, 7 penteados, cores de cabelo, pele, olhos e roupa.
-- Região 1, Vale do Amanhecer, e região 2, Floresta Sussurrante, com vilas, missões, puzzles, segredos e chefes.
+- Nove regiões em sequência: Vale do Amanhecer, Floresta Sussurrante, Pântano das Lanternas, Costa das Conchas, Deserto Dourado, Vulcão Brasa, Picos Gelados, Grutas de Cristal e Castelo das Nuvens, cada uma com vila, missão secundária, masmorra, subchefe, chefe e segredos que só abrem com habilidades conquistadas depois.
+- Final por empatia contra a Rainha Chuvisca, com os amigos que a criança ajudou aparecendo para apoiar, festa e créditos.
+- Pós-jogo: a Torre dos Desafios, com 20 andares, revanche dos chefes e equipamentos lendários.
+- Mapa do continente no menu e mundo que recupera as cores a cada Pedra do Sol.
 - Batalhas por turno com elementos (fogo, água, planta, sol), estrelas para golpes especiais, toque no tempo certo para golpe perfeito e bloqueio, e botão AUTO que escolhe a melhor jogada.
 - Equipamentos visíveis no personagem (arma, elmo, peitoral, braceletes, botas, escudo), cinco tipos de arma, materiais de couro a cristal e raridades de 1 a 4 estrelas.
 - Escolhas durante a história que mudam o caminho e o final.
