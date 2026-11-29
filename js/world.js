@@ -365,7 +365,7 @@
           return;
         }
         if (e.kind === 'ice') {
-          if (P.abilities.fogo) { this.run(async G => { Audio.sfx('fire'); Gfx.Particles.burst(e.px + 8, e.py + OY + 8, 20, { colors: ['#ffffff', '#b0f0ff', '#ff9a2a'], speed: 1.5, life: 30 }); await G.wait(0.4); this.ents.splice(this.ents.indexOf(e), 1); }); }
+          if (P.abilities.fogo) { this.run(async G => { Audio.sfx('fire'); Gfx.Particles.burst(e.px + 8, e.py + OY + 8, 20, { colors: ['#ffffff', '#b0f0ff', '#ff9a2a'], speed: 1.5, life: 30 }); await G.wait(0.4); this.ents.splice(this.ents.indexOf(e), 1); this.computeBeam(); }); }
           else if (P.flags.pipoca) this.run(async G => { await G.pipoca('Gelo duro! Fogo derreteria isso.'); });
           return;
         }

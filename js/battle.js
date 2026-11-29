@@ -81,6 +81,8 @@
       defender: { x: x0 + bw + gx, y: y0 + bh + gy, w: bw, h: bh, h1: 210, label: 'Defender', icon: 'defender' },
       fugir: { x: 4, y: H - 26, w: 60, h: 22, h1: 220, s1: 10, l1: 55, label: 'Fugir', icon: 'fugir' },
       auto: { x: 4, y: 3, w: 58, h: 22, h1: 140, s1: 50, l1: 45, label: 'AUTO' },
+      conversar: { h1: 200, label: 'Conversar', icon: 'conversar' },
+      abracar: { h1: 330, label: 'Abraçar', icon: 'abracar' },
       voltar: { x: W - 66, y: H - 100, w: 60, h: 18, h1: 220, s1: 10, l1: 55, label: 'Voltar' },
     };
   })();
