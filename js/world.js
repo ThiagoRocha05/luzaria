@@ -40,11 +40,21 @@
       while (P.xp >= Data.xpToNext(P.level) && P.level < 50) {
         P.xp -= Data.xpToNext(P.level); P.level++;
         const learned = [];
-        for (const id in Data.SKILLS) if (Data.SKILLS[id].lvl === P.level && !P.skills.includes(id)) { P.skills.push(id); learned.push(id); if (P.skillSlots.length < 4) P.skillSlots.push(id); }
+        for (const id in Data.SKILLS) if (Data.SKILLS[id].lvl === P.level && !P.skills.includes(id)) { this.learnSkill(id); learned.push(id); }
         ups.push({ level: P.level, learned });
       }
       if (ups.length) P.hp = this.stats().maxhp;
       return ups;
+    },
+    // aprende golpe; se as 4 vagas estiverem cheias, troca o de menor custo/poder
+    learnSkill(id) {
+      const P = this.p; if (!P.skills.includes(id)) P.skills.push(id);
+      if (P.skillSlots.includes(id)) return null;
+      if (P.skillSlots.length < 4) { P.skillSlots.push(id); return null; }
+      const score = k => { const s = Data.SKILLS[k]; return (s.power || 18) * (s.hits || 1) + s.cost * 4; };
+      const worst = P.skillSlots.slice().sort((a, b) => score(a) - score(b))[0];
+      if (score(worst) >= score(id)) return null;
+      P.skillSlots[P.skillSlots.indexOf(worst)] = id; return worst;
     },
     look() { return this.p.look; },
     heroSprite(dir, frame) { return Hero.mapSprite(this.p.look, this.p.equip, dir, frame); },
@@ -92,6 +102,7 @@
       this.buildEntities();
       Audio.play(scr.music);
       if (scr.respawn !== false && scr.safe) P.respawn = { screen: id, x, y };
+      this.entry = { screen: id, x, y };
       Game.save();
       if (scr.onEnter) this.run(scr.onEnter);
       this.idle = 0;
@@ -145,7 +156,7 @@
           x += D[d][0]; y += D[d][1];
           const ch = this.tileAt(x, y);
           if (ch === null) { seg.push([x, y]); break; }
-          const e = this.entAt(x, y, o => !o.dead && o.solid);
+          const e = this.entAt(x, y, o => !o.dead && o.solid && o.kind !== 'enemy' && o.kind !== 'npc');
           if (e && e.kind === 'mirror') {
             seg.push([x, y]);
             const o = e.orient;
@@ -241,6 +252,19 @@
       }
       if (!moved) pl.frame = 0;
       if (Input.pressed('a')) { this.idle = 0; this.interact(); }
+      // segurar B por 1,5 s reinicia os blocos da tela (puzzle travado)
+      if (Input.held('b') && this.ents.some(e => e.kind === 'block')) { this.holdB = (this.holdB || 0) + 1; if (this.holdB === 90) { this.holdB = 0; this.resetBlocks(); } } else this.holdB = 0;
+      if (this.idle > 25 && !this.hintShown['b' + this.scr.id] && P.flags.pipoca && this.ents.some(e => e.kind === 'block') && this.scr.puzzle && !P.flags['solved:' + this.scr.id]) {
+        this.hintShown['b' + this.scr.id] = true; this.run(async G => { await G.pipoca('Pedra travou? Segure o botão B para recomeçar!'); });
+      }
+    },
+    resetBlocks() {
+      const scr = this.scr, map = scr.map;
+      const fresh = []; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const ch = map[y][x]; if (ch === 'b' || ch === 'B') fresh.push({ x, y, heavy: ch === 'B' }); }
+      this.ents = this.ents.filter(e => e.kind !== 'block');
+      const at = scr.at || {};
+      fresh.forEach(f => { this.ents.push(Object.assign({ kind: 'block', solid: true, x: f.x, y: f.y, px: f.x * TS, py: f.y * TS, heavy: f.heavy }, at[f.x + ',' + f.y] || {})); });
+      Audio.sfx('puzzle'); Engine.flash = 0.3; this.checkPlates(); this.computeBeam();
     },
     tryMove(dx, dy, sliding) {
       const pl = this.player, P = Game.p;
@@ -491,9 +515,9 @@
       else if (res === 'flee') { e.stun = 2.5; pl.inv = 150; }
       else if (res === 'lose') { this.respawn(); }
     },
-    respawn() {
+    respawn(near) {
       const P = Game.p; P.hp = Game.stats().maxhp;
-      const r = P.respawn;
+      const r = near && near.screen && SCREENS[near.screen] && !SCREENS[near.screen].safe ? near : P.respawn;
       this.load(r.screen, r.x, r.y, 'down');
       this.run(async G => { await G.say(null, 'Ufa! Você descansou e está pronto para tentar de novo.'.replace('pronto', Game.p.gender === 'menino' ? 'pronto' : 'pronta')); });
     },
@@ -895,7 +919,7 @@
       return new Promise(res => {
         World.busy = true; Audio.sfx('encounter'); Audio.stopMusic();
         Engine.flash = 0.8;
-        World.spiral = { t: 0, done: () => { Battle.start(list.map(e => typeof e === 'string' ? { type: e } : e), Object.assign({ region: World.scr.regionNum, biome: World.scr.biome }, opts)).then(r => { Audio.play(World.scr.music); if (r === 'lose') { World.busy = false; setTimeout(() => World.respawn(), 50); } res(r); }); } };
+        World.spiral = { t: 0, done: () => { Battle.start(list.map(e => typeof e === 'string' ? { type: e } : e), Object.assign({ region: World.scr.regionNum, biome: World.scr.biome }, opts)).then(r => { Audio.play(World.scr.music); if (r === 'lose') { World.busy = false; setTimeout(() => World.respawn(World.entry), 50); } res(r); }); } };
       });
     },
     async levelUps(ups) {

@@ -66,7 +66,7 @@
     return {
       type, name: e.name, elem: e.elem, lvl, boss: !!e.boss, ai: e.ai.slice(),
       maxhp: Math.round((16 + lvl * 7) * e.hp * (e.boss ? 1.5 : 1)), atk: Math.round((5 + lvl * 2.1) * e.atk), def: Math.round((2 + lvl * 1.3) * e.def), agi: e.agi + lvl,
-      xp: Math.round((5 + 2 * lvl) * (e.boss ? 10 : 1)), coins: Math.round((2 + lvl) * (e.boss ? 8 : 1)),
+      xp: Math.round((5 + 2 * lvl) * (e.boss ? 4 : 1)), coins: Math.round((2 + lvl) * (e.boss ? 8 : 1)),
     };
   }
 

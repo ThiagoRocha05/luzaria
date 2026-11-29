@@ -690,23 +690,15 @@
     G.world.busy = true;
     steam(11, 5, 30); await G.wait(0.4);
     await G.say(fuma.name, 'Cof cof... primo Pipoca? Que saudade! Desculpa a fumaceira.', fuma);
-    await G.say(fuma.name, 'Pipoca? Priminho pequenininho? É você mesmo?', fuma);
-    await G.pipoca('Sou eu! Você estava tão cinza e tão triste...');
-    await G.say(fuma.name, 'A Chuvisca disse que todo mundo odeia fumaça.', fuma);
-    await G.say(fuma.name, 'Que dragão que não cospe fogo não serve pra nada.', fuma);
-    await G.pipoca('Mentira! Sua fumaça faz desenhos lindos no céu!');
-    await G.pipoca('E eu também não cuspo fogo. Só espirro pipoca.');
-    await G.say(fuma.name, 'Então vem cá. Vou te ensinar, como vovô me ensinou.', fuma);
-    await G.say(fuma.name, 'Respira fundo... e pensa em quem você ama.', fuma);
+    await G.pipoca('Sou eu! E eu não cuspo fogo, só espirro pipoca.');
+    await G.say(fuma.name, 'Então vem cá. Respira fundo e pensa em quem você ama.', fuma);
     G.sfx('sneeze'); G.shake(2);
     Gfx.Particles.burst(G.world.player.px + 8, G.world.player.py, 14, { colors: ['#fff4c0', '#ffe080', '#ffffff'], speed: 1.6, g: 0.08, life: 35, size: 2 });
     await G.pipoca('Atchim! Ops... saiu pipoca de novo.');
-    await G.say(fuma.name, 'Hahaha! Tenta de novo. Pensa {no seu amigo|na sua amiga}!', fuma);
     await G.pipoca('Penso em {name}... e na Vovó... e no sol...');
     G.sfx('fire'); G.flash('#ff9a2a'); G.shake(8);
     for (let i = 0; i < 4; i++) { embers(11 + (i % 2 ? 1 : -1), 7, 26); await G.wait(0.15); }
     await G.pipoca('FOGO! Eu cuspi FOGO! De verdade!');
-    await G.say(fuma.name, 'Esse é meu priminho! Que orgulho, cof, de alegria!', fuma);
     await G.ability('fogo', 'Pipoca aprendeu a cuspir fogo!', 'Acenda tochas e derreta gelo com o botão A.');
     await G.say(fuma.name, 'A Chuvisca deixou essa pedra quente comigo. Tome.', fuma);
     G.set('pedra6'); G.sfx('levelup'); G.flash('#fff6c0');
@@ -717,13 +709,10 @@
     G.set('v_chuv'); G.world.buildEntities(); open(G, [[11, 2]]);
     G.sfx('water'); steam(15, 3, 24); await G.wait(0.5);
     await G.say(chuv.name, 'Hunf! Um dragão que voltou a sorrir. Que chato!', chuv);
-    await G.pipoca('Agora eu tenho fogo! Você não assusta a gente!');
-    await G.say(chuv.name, 'Nos Picos Gelados, o Friozão vai apagar esse foguinho.', chuv);
-    await G.say(chuv.name, 'Ninguém gosta de chuva. Nem de neve. Você vai ver!', chuv);
+    await G.say(chuv.name, 'Nos Picos, o Friozão apaga esse foguinho. Você vai ver!', chuv);
     G.sfx('back'); steam(15, 3, 30); G.set('v_chuv_done'); G.removeNpc('chuvisca_v');
     await G.say(fuma.name, 'Ela parece mais triste que brava, né?', fuma);
-    await G.pipoca('A pedra abriu uma passagem lá atrás. É um atalho!');
-    await G.pipoca('E o Portão do Leste tem tochas. Fogo nelas!');
+    await G.pipoca('Tem um atalho lá atrás. E tochas no Portão do Leste!');
     G.heal(); G.save();
     G.world.busy = false;
   }

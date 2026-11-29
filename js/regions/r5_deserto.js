@@ -693,7 +693,7 @@
     await G.ability('refletir', 'Agora você gira espelhos!', 'Fique de frente para um espelho e aperte A.');
     const P = G.p;
     if (!P.skills.includes('raio_sol')) {
-      P.skills.push('raio_sol'); if (P.skillSlots.length < 4) P.skillSlots.push('raio_sol');
+      Game.learnSkill('raio_sol');
       G.sfx('levelup');
       await UI.gotItem('Novo golpe: Raio de Sol!', UI.icon('sol'), '#ffd84a', Data.SKILLS.raio_sol.desc + ' Forte contra névoa!');
     }
