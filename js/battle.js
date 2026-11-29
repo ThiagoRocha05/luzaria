@@ -209,6 +209,13 @@
         const sk = this.bestSkill(target, true); if (sk) return { kind: 'skill', id: sk.id, target };
         return { kind: 'defend' };
       }
+      // inimigos que só sentem o elemento certo (Golem de Cristal): golpe eficaz ou junta estrela
+      if (target.ai[0] === 'boss_golem') {
+        const eff = this.bestSkill(target);
+        if (eff && Data.elemMult(Data.SKILLS[eff.id].elem, target.elem) > 1) return { kind: 'skill', id: eff.id, target };
+        if (Data.elemMult(st.elem, target.elem) > 1) return { kind: 'attack', target };
+        return { kind: 'defend' };
+      }
       const sk = this.bestSkill(target);
       const atkDmg = this.estimate(null, target);
       if (sk && sk.dmg > atkDmg * 1.15) return { kind: 'skill', id: sk.id, target };
