@@ -10,8 +10,10 @@
       e.charging = false;
       await sc.say('O Javali correu com tudo!');
       if (sc.hero.defending) {
-        Tween.to(e, { lunge: 1 }, 0.2, 'inQuad'); await wait(0.22);
-        Audio.sfx('block'); Engine.shake = 8; Tween.to(e, { lunge: 0 }, 0.3);
+        if (sc.enemyAttackAnim) { sc.enemyAttackAnim(e, 'investida', 0.3); await wait(0.3); }
+        else { Tween.to(e, { lunge: 1 }, 0.2, 'inQuad'); await wait(0.22); }
+        Audio.sfx('block'); Engine.shake = 10;
+        if (sc.endEnemyAnim) { sc.endEnemyAnim(e); sc.ringFx(sc.heroPos().x, sc.heroPos().y - 40, '#8ad8ff', 0.35, 34); } else Tween.to(e, { lunge: 0 }, 0.3);
         sc.num(sc.heroPos().x, sc.heroPos().y - 60, 'BONK!', '#8ad8ff');
         e.stunned = 1;
         await sc.say('Ele bateu no escudo e ficou tonto! Ataque agora!');

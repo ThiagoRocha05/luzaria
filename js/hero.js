@@ -276,7 +276,8 @@
     const S = [], add = o => (S.push(o), o);
     const line = (x1, y1, x2, y2, col, z, w = 1.2) => add({ t: 'l', x1, y1, x2, y2, w, solid: col, z, noInner: true, noOutline: true });
     const dot = (x, y, col, z) => add({ t: 'r', x: Math.round(x), y: Math.round(y), w: 1, h: 1, solid: col, z, noInner: true, noOutline: true });
-    const L = pose === 'attack' ? -2 : pose === 'hurt' ? 2 : 0; // tronco
+    // poses: idle, attack (golpe/conjurar), hurt, windup (arma para trás), strike (golpe para a frente), thrust (estocada), win (comemora)
+    const L = pose === 'attack' || pose === 'windup' || pose === 'win' ? -2 : pose === 'hurt' ? 2 : pose === 'strike' ? 1 : 0; // tronco
     const cx = 30;
 
     // ---- pernas e botas (não se mexem) ----
@@ -321,7 +322,11 @@
     const arm = side => {
       const sx = cx + side * 12, sy = 30 + L;
       let ex, ey;
-      if (side > 0 && pose === 'attack') { ex = cx + 19.5; ey = 20 + L; }
+      if (side > 0 && (pose === 'attack' || pose === 'win')) { ex = cx + 19.5; ey = 20 + L; }
+      else if (side > 0 && pose === 'windup') { ex = cx + 13; ey = 13 + L; }
+      else if (side > 0 && pose === 'strike') { ex = cx + 20.5; ey = 37 + L; }
+      else if (side > 0 && pose === 'thrust') { ex = cx + 21.5; ey = 29 + L; }
+      else if (side < 0 && pose === 'win') { ex = cx - 18.5; ey = 17 + L; }
       else if (pose === 'hurt') { ex = cx + side * 18.5; ey = 46 + L; }
       else { ex = cx + side * 15.5; ey = 50 + L; }
       const mx = sx + (ex - sx) * 0.45, my = sy + (ey - sy) * 0.45;
@@ -436,7 +441,7 @@
     const w = equip.arma, wt = w ? w.type : 'madeira';
     const wr = w && wt !== 'madeira' ? mat('arma') : WOOD.slice();
     const hx = armR.ex, hyy = armR.ey;
-    let d = pose === 'attack' ? [0.55, -0.83] : pose === 'hurt' ? [0.6, -0.8] : [0.33, -0.94];
+    let d = pose === 'attack' || pose === 'win' ? [0.55, -0.83] : pose === 'hurt' ? [0.6, -0.8] : pose === 'windup' ? [-0.5, -0.87] : pose === 'strike' ? [0.96, 0.28] : pose === 'thrust' ? [0.86, -0.51] : [0.33, -0.94];
     const nl = Math.hypot(d[0], d[1]); d = [d[0] / nl, d[1] / nl];
     const n = [-d[1], d[0]];
     const P = (t, s = 0) => [hx + d[0] * t + n[0] * s, hyy + d[1] * t + n[1] * s];
