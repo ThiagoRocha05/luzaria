@@ -119,29 +119,128 @@
   };
 
   // ---------- Voz ----------
+  // Modos: 'off' (desligada), 'falas' (só diálogos e escolhas, padrão), 'tudo'.
+  // Regra de "fala" no modo 'falas': Voice.say(texto, pitch, prio)
+  //  - prio === 'fala' ou pitch definido (UI.dialog sempre passa pitch);
+  //  - texto de escolha (UI.choice monta "pergunta. A, ou, B");
+  //  - fora do mundo (título, espelho, nome), onde não há batalha nem avisos.
+  // Chamadas sem pitch durante o jogo (batalha, "Você ganhou!") são avisos: só no modo 'tudo'.
+  const VOICE_PREFS = [
+    [/luciana/i, 100], [/francisca.*(online|natural)/i, 98], [/thalita.*(online|natural)/i, 97],
+    [/(online|natural).*(francisca|thalita)/i, 97], [/google.*portugu[eê]s.*brasil/i, 92],
+    [/francisca/i, 88], [/thalita/i, 86], [/fernanda/i, 82], [/vit[oó]ria/i, 78], [/raquel|camila/i, 76],
+    [/maria/i, 62], [/female|feminin/i, 55],
+  ];
+  function scoreVoice(v) {
+    let sc = /pt[-_]BR/i.test(v.lang) ? 40 : /^pt/i.test(v.lang) ? 10 : -1000;
+    for (const [re, n] of VOICE_PREFS) if (re.test(v.name)) { sc += n; break; }
+    if (/espeak|compact|robot/i.test(v.name)) sc -= 60;
+    if (/(online|natural|neural|premium|enhanced)/i.test(v.name)) sc += 6;
+    return sc;
+  }
+  function cleanText(t) {
+    return String(t)
+      .replace(/[←-⇿⌀-⏿■-➿⬀-⯿•✓✔]/g, ' ')
+      .replace(/[\u{1F000}-\u{1FAFF}]/gu, ' ')
+      .replace(/\.{2,}|…/g, ', ')
+      .replace(/\+(\d)/g, 'mais $1')
+      .replace(/\bx(\d+)\b/gi, '$1 vezes')
+      .replace(/[()\[\]{}]/g, ', ')
+      .replace(/[*_#~^|<>\\/=@$`"]/g, ' ')
+      .replace(/(^|\s)-+(\s|$)/g, ', ')
+      .replace(/([!?])[!?]+/g, '$1')
+      .replace(/\s*\n+\s*/g, '. ')
+      .replace(/\s*([,.!?])(\s*[,.])+/g, '$1')
+      .replace(/\s{2,}/g, ' ').trim()
+      .replace(/^[,.\s]+/, '').replace(/[,\s]+$/, '');
+  }
   const Voice = {
     enabled: true,
     voice: null,
+    rate: 1, pitchBase: 1,
+    lastKey: '', lastAt: 0, speaking: 0, _poll: null,
+    get mode() {
+      const s = window.Game && Game.settings;
+      if (!s) return this.enabled ? 'falas' : 'off';
+      if (s.voice === false) return 'off';
+      return s.voiceMode && s.voiceMode !== 'off' ? s.voiceMode : 'falas';
+    },
+    set mode(m) {
+      if (!['off', 'falas', 'tudo'].includes(m)) m = 'falas';
+      const s = window.Game && Game.settings;
+      if (s) { s.voiceMode = m; s.voice = m !== 'off'; }
+      this.enabled = m !== 'off';
+      if (m === 'off') this.stop();
+    },
     init() {
       if (!('speechSynthesis' in window)) { this.enabled = false; return; }
       const pick = () => {
         const vs = speechSynthesis.getVoices();
-        this.voice = vs.find(v => /pt-BR/i.test(v.lang) && /female|luciana|francisca|maria|vit/i.test(v.name))
-          || vs.find(v => /pt-BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang)) || null;
+        let best = null, bs = -999;
+        for (const v of vs) { const sc = scoreVoice(v); if (sc > bs) { bs = sc; best = v; } }
+        this.voice = bs > -100 ? best : null;
+        // ajuste por motor: vozes neurais soam bem a 1.0; Google/eSpeak ficam melhores um pouco mais lentas
+        const n = this.voice ? this.voice.name : '';
+        this.rate = /google/i.test(n) ? 0.95 : /espeak/i.test(n) ? 0.9 : /(online|natural|neural)/i.test(n) ? 1.0 : 0.97;
+        this.pitchBase = /(online|natural|neural)/i.test(n) ? 1.0 : 1.03;
       };
-      pick(); speechSynthesis.onvoiceschanged = pick;
+      pick();
+      if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', pick); else speechSynthesis.onvoiceschanged = pick;
     },
-    say(text, pitch = 1.1) {
-      if (!this.enabled || !('speechSynthesis' in window)) return;
+    isFala(text, pitch, prio) {
+      if (prio === 'fala') return true;
+      if (prio === 'aviso') return false;
+      if (pitch !== undefined && pitch !== null) return true;
+      if (/, ou, /.test(text)) return true;
+      if (window.World && Engine.scenes.indexOf(window.World) < 0) return true;
+      return false;
+    },
+    say(text, pitch, prio) {
+      if (!this.enabled || !('speechSynthesis' in window) || text == null) return;
+      const mode = this.mode;
+      if (mode === 'off') return;
+      if (mode === 'falas' && !this.isFala(String(text), pitch, prio)) return;
+      const clean = cleanText(text);
+      if (!/[a-zà-ú0-9]/i.test(clean)) return;
+      // corta fala repetida (mesmo texto em menos de 8 s); letras soltas podem repetir
+      const key = clean.toLowerCase().replace(/[^a-zà-ú0-9]/g, '');
+      const now = performance.now();
+      if (key.length > 2 && key === this.lastKey && now - this.lastAt < 8000) return;
+      this.lastKey = key; this.lastAt = now;
       try {
         speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text.replace(/[★♥▶◀•]/g, ''));
-        u.lang = 'pt-BR'; if (this.voice) u.voice = this.voice;
-        u.rate = 0.95; u.pitch = pitch;
-        speechSynthesis.speak(u);
+        const p = pitch == null ? 1.1 : pitch;
+        const vol = window.Audio && Audio.getVolume ? Audio.getVolume('voice') / 10 : 1;
+        if (vol <= 0) return;
+        // texto longo: divide em frases (evita corte do Chrome e dá pausas naturais)
+        const parts = clean.length > 160 ? clean.match(/[^.!?]+[.!?]*/g) : [clean];
+        for (const part of parts) {
+          const u = new SpeechSynthesisUtterance(part.trim());
+          u.lang = 'pt-BR'; if (this.voice) u.voice = this.voice;
+          u.rate = this.rate;
+          u.pitch = Math.max(0.7, Math.min(1.3, this.pitchBase + (p - 1.1) * 0.5));
+          u.volume = vol;
+          u.onstart = () => this._duck(true);
+          u.onend = u.onerror = () => this._checkEnd();
+          speechSynthesis.speak(u);
+        }
+        this._duck(true);
       } catch (e) {}
     },
-    stop() { try { speechSynthesis.cancel(); } catch (e) {} },
+    _duck(on) {
+      if (window.Audio && Audio.duck) Audio.duck(on);
+      if (on && !this._poll) {
+        let quiet = 0;
+        this._poll = setInterval(() => {
+          let busy = false; try { busy = speechSynthesis.speaking || speechSynthesis.pending; } catch (e) {}
+          quiet = busy ? 0 : quiet + 1;
+          if (quiet >= 2) this._unduck();
+        }, 250);
+      }
+    },
+    _checkEnd() { setTimeout(() => { try { if (!speechSynthesis.speaking && !speechSynthesis.pending) this._unduck(); } catch (e) { this._unduck(); } }, 60); },
+    _unduck() { if (this._poll) { clearInterval(this._poll); this._poll = null; } if (window.Audio && Audio.duck) Audio.duck(false); },
+    stop() { try { speechSynthesis.cancel(); } catch (e) {} this._unduck(); },
   };
 
   // ---------- Cenas e loop ----------

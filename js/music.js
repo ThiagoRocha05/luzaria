@@ -224,7 +224,7 @@
 
   // ---------- VICTORY: fanfarra curta (Dó maior, 24 colcheias) ----------
   S.victory = {
-    bpm: 150,
+    bpm: 150, once: true, // toca uma vez, sem loop
     tracks: [
       { type: 'square', vol: 0.14, n: 'G4 C5 E5 G5 - E5 G5 - C6 - - - A5 - B5 - C6 - - - . . . .' },
       { type: 'square', vol: 0.07, n: 'E4 . E4 . G4 . E4 . A4 . A4 . B4 . D5 . E5 - - - . . . .' },

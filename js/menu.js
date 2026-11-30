@@ -212,24 +212,67 @@
       },
       // ---- Opções ----
       u_opcoes() {
-        const s = Game.settings;
-        const opts = this.optRects();
-        if (Input.takeTap(opts[0])) { s.voice = !s.voice; Voice.enabled = s.voice; if (s.voice) Voice.say('Narração ligada'); }
-        if (Input.takeTap(opts[1])) { s.music = !s.music; Audio.musicOn = s.music; if (!s.music) Audio.stopMusic(); else Audio.play(World.scr.music); }
-        if (Input.takeTap(opts[2])) { s.sfx = !s.sfx; Audio.sfxOn = s.sfx; }
-        if (Input.takeTap(opts[3])) { const order = ['facil', 'normal', 'desafio']; s.diff = order[(order.indexOf(s.diff) + 1) % 3]; }
-        if (Input.takeTap(opts[4])) { Game.save(); UI.toast('Jogo salvo!', UI.icon('salvar')); }
-        if (Input.takeTap(opts[5])) { Game.save(); Engine.replace(Title.create()); }
-        if (Input.takeTap(opts[6])) { Game.save(); Save.copy(Save.exportCode(Game.p)).then(ok => UI.toast(ok ? 'Código copiado!' : 'Código pronto para copiar', UI.icon('salvar'))); }
-        Save.writeSettings(s); Audio.sfx && 0;
+        const s = Audio.normSettings(Game.settings);
+        const r = this.optRects();
+        let changed = false;
+        r.vols.forEach((v, i) => {
+          const d = Input.takeTap(v.minus) ? -1 : Input.takeTap(v.plus) ? 1 : 0;
+          if (!d) return;
+          const old = s[v.key], nv = Math.max(0, Math.min(10, old + d));
+          changed = true;
+          if (nv === old) { Audio.sfx('bump'); return; }
+          s[v.key] = nv; Audio.setVolume(v.ch, nv);
+          if (v.ch === 'music') {
+            const was = Audio.musicOn; s.music = nv > 0; Audio.musicOn = s.music;
+            if (!s.music) Audio.stopMusic(); else if (!was) { Audio.stopMusic(); Audio.play(World.scr && World.scr.music); }
+          } else if (v.ch === 'sfx') { s.sfx = nv > 0; Audio.sfxOn = s.sfx; Audio.sfx('ok'); }
+          else { Audio.sfx('cursor'); if (nv > 0) Voice.say('Volume ' + nv, null, 'fala'); }
+        });
+        const b = r.btns;
+        if (Input.takeTap(b[0])) {
+          const order = ['off', 'falas', 'tudo'];
+          const m = order[(order.indexOf(Voice.mode) + 1) % 3];
+          Voice.mode = m; changed = true; Audio.sfx('cursor');
+          if (m !== 'off') Voice.say(m === 'tudo' ? 'Narração: tudo' : 'Narração: só falas', null, 'fala');
+        }
+        if (Input.takeTap(b[1])) { const order = ['facil', 'normal', 'desafio']; s.diff = order[(order.indexOf(s.diff) + 1) % 3]; changed = true; Audio.sfx('cursor'); }
+        if (Input.takeTap(b[2])) { Game.save(); UI.toast('Jogo salvo!', UI.icon('salvar')); }
+        if (Input.takeTap(b[3])) { Game.save(); Engine.replace(Title.create()); }
+        if (Input.takeTap(b[4])) { Game.save(); Save.copy(Save.exportCode(Game.p)).then(ok => UI.toast(ok ? 'Código copiado!' : 'Código pronto para copiar', UI.icon('salvar'))); }
+        if (changed) Save.writeSettings(s);
       },
-      optRects() { return [0, 1, 2, 3, 4, 5, 6].map(i => ({ x: 92 + (i % 2) * 146, y: 28 + Math.floor(i / 2) * 38, w: 140, h: 32, h1: [200, 280, 130, 40, 215, 355, 300][i] })); },
+      optRects() {
+        if (this._opt) return this._opt;
+        const vols = [['music', 'volMusic', 'Música', 'estrela'], ['sfx', 'volSfx', 'Efeitos', 'estrela'], ['voice', 'volVoice', 'Voz', 'voz']].map(([ch, key, label, icon], i) => {
+          const y = 26 + i * 27;
+          return { ch, key, label, icon, y, minus: { x: 156, y, w: 34, h: 24, h1: 355 }, plus: { x: 300, y, w: 34, h: 24, h1: 130 } };
+        });
+        const btns = [0, 1, 2, 3, 4].map(i => ({ x: 92 + (i % 2) * 146, y: 110 + Math.floor(i / 2) * 32, w: 140, h: 26, h1: [280, 40, 215, 355, 300][i] }));
+        return (this._opt = { vols, btns });
+      },
       r_opcoes(ctx) {
-        const s = Game.settings; const r = this.optRects();
-        const labels = [`Voz: ${s.voice ? 'ligada' : 'desligada'}`, `Música: ${s.music ? 'ligada' : 'desligada'}`, `Sons: ${s.sfx ? 'ligados' : 'desligados'}`, `Dificuldade: ${Data.DIFF[s.diff].name}`, 'Salvar agora', 'Voltar ao início', 'Copiar código'];
-        const icons = ['voz', 'estrela', 'estrela', 'defender', 'salvar', 'fugir', 'album'];
-        r.forEach((b, i) => { Gfx.button(ctx, b); ctx.drawImage(UI.icon(icons[i]), b.x + 6, b.y + 9); Font.draw(ctx, labels[i], b.x + 24, b.y + 10, '#fff', 'rgba(20,16,24,0.6)'); });
-        Font.draw(ctx, 'O jogo salva sozinho a cada tela. O código leva', 92, 180, '#8a8098'); Font.draw(ctx, 'sua aventura para outro aparelho.', 92, 192, '#8a8098');
+        const s = Audio.normSettings(Game.settings); const r = this.optRects();
+        r.vols.forEach(v => {
+          const val = s[v.key];
+          ctx.drawImage(UI.icon(v.icon), 92, v.y + 5);
+          Font.draw(ctx, v.label, 110, v.y + 7, T(), TS2());
+          Gfx.button(ctx, v.minus); Gfx.button(ctx, v.plus);
+          const mx = v.minus.x + 17, px = v.plus.x + 17, cy = v.y + 11;
+          ctx.fillStyle = 'rgba(20,16,24,0.6)'; ctx.fillRect(mx - 6, cy - 1, 13, 4); ctx.fillRect(px - 6, cy - 1, 13, 4); ctx.fillRect(px - 1, cy - 6, 4, 13);
+          ctx.fillStyle = '#fff'; ctx.fillRect(mx - 7, cy - 2, 13, 4); ctx.fillRect(px - 7, cy - 2, 13, 4); ctx.fillRect(px - 2, cy - 7, 4, 13);
+          for (let k = 0; k < 10; k++) {
+            const x = 195 + k * 10, hh = 8 + k;
+            ctx.fillStyle = '#241a30'; ctx.fillRect(x, v.y + 21 - hh, 8, hh + 1);
+            ctx.fillStyle = k < val ? (v.ch === 'music' ? '#5ac8ff' : v.ch === 'sfx' ? '#ffb040' : '#5ac85a') : '#d8d0e4';
+            ctx.fillRect(x + 1, v.y + 22 - hh, 6, hh - 1);
+          }
+          Font.drawCentered(ctx, val ? '' + val : 'mudo', 356, v.y + 7, val ? T() : '#e85a5a');
+        });
+        const vm = { off: 'desligada', falas: 'só falas', tudo: 'tudo' }[Voice.mode];
+        const labels = [`Narração: ${vm}`, `Dificuldade: ${Data.DIFF[s.diff].name}`, 'Salvar agora', 'Voltar ao início', 'Copiar código'];
+        const icons = ['voz', 'defender', 'salvar', 'fugir', 'album'];
+        r.btns.forEach((b, i) => { Gfx.button(ctx, b); ctx.drawImage(UI.icon(icons[i]), b.x + 6, b.y + 6); Font.draw(ctx, labels[i], b.x + 24, b.y + 7, '#fff', 'rgba(20,16,24,0.6)'); });
+        Font.draw(ctx, 'O jogo salva sozinho.', 240, 176, '#8a8098'); Font.draw(ctx, 'O código leva a aventura', 240, 188, '#8a8098'); Font.draw(ctx, 'para outro aparelho.', 240, 200, '#8a8098');
       },
     };
     return m;
