@@ -44,6 +44,56 @@
     return (gcolCache[k] = [mixc(B.g[1], B.g[0], 0.32), mixc(B.g[1], B.g[0], 0.12), B.g[1], mixc(B.g[1], B.g[2], 0.3)].map(Gfx.rgb));
   }
   const FLOWERY = { petal: 1, firefly: 1, bubble: 1, sparkle: 0 };
+  // Detalhes miúdos por bioma (assados no chão). Alguns deixam um "brilho" vivo (glints) que pisca no mundo.
+  const DET_BY_NAME = { vale: 'clover', floresta: 'mush', masmorra_floresta: 'mush', pantano: 'reed', masmorra_pantano: 'reed', costa: 'shell', masmorra_costa: 'shell',
+    deserto: 'bone', masmorra_deserto: 'bone', vulcao: 'ember', masmorra_vulcao: 'ember', picos: 'ice', ceu: 'star', castelo_nuvem: 'star', torre_aurora: 'star',
+    caverna: 'crys', grutas: 'crys', masmorra_vale: 'crys' };
+  let curDet = null, curGlints = null;
+  function drawDetail(ctx, B, x, y, tx, ty, seed, onSand) {
+    if (!curDet) return;
+    const d = hsh(tx * 3 + 1, ty * 5 + 2, seed + 31);
+    if (d > (onSand ? 0.1 : 0.075)) return;
+    const ox = x + 3 + ((d * 7919) | 0) % 9, oy = y + 4 + ((d * 104729) | 0) % 8, alt = ((d * 1000) | 0) % 2;
+    const g = B.g, sh = 'rgba(30,20,60,0.25)';
+    switch (curDet) {
+      case 'mush': // cogumelinhos
+        px(ctx, sh, ox - 1, oy + 3, 5, 1); px(ctx, '#f0e8d0', ox + 1, oy + 1, 1, 2); px(ctx, '#241a30', ox - 1, oy - 1, 5, 2); px(ctx, alt ? '#e85a5a' : '#c87ad0', ox, oy - 1, 3, 2); px(ctx, '#ffffff', ox + 1, oy - 1);
+        if (d < 0.03) { px(ctx, '#f0e8d0', ox + 5, oy + 2, 1, 1); px(ctx, '#e8a040', ox + 4, oy + 1, 3, 1); }
+        break;
+      case 'clover': // trevo e joaninha
+        px(ctx, g[3], ox, oy, 2, 1); px(ctx, g[3], ox + 3, oy, 2, 1); px(ctx, g[2], ox + 1, oy + 1, 3, 1); px(ctx, g[0], ox + 2, oy + 2, 1, 2);
+        if (alt) { px(ctx, '#241a30', ox + 6, oy + 2, 3, 2); px(ctx, '#e83a3a', ox + 6, oy + 2, 2, 1); px(ctx, '#ffffff', ox + 6, oy + 2); }
+        break;
+      case 'reed': // juncos com taboa
+        px(ctx, g[0], ox, oy, 1, 5); px(ctx, g[2], ox + 2, oy - 1, 1, 6); px(ctx, g[3], ox + 4, oy + 1, 1, 4); px(ctx, '#6a4428', ox + 2, oy - 3, 1, 2); break;
+      case 'shell': // conchas e estrelas-do-mar
+        if (alt) { px(ctx, '#f08a6a', ox + 1, oy, 1, 3); px(ctx, '#f08a6a', ox, oy + 1, 3, 1); px(ctx, '#ffb090', ox + 1, oy + 1); }
+        else { px(ctx, '#c87890', ox, oy + 1, 4, 2); px(ctx, '#ffd0d8', ox, oy, 3, 2); px(ctx, '#ffffff', ox, oy); }
+        break;
+      case 'bone': // ossinhos e pedrinhas
+        if (alt) { px(ctx, sh, ox, oy + 2, 6, 1); px(ctx, '#f4ecd8', ox + 1, oy, 4, 1); px(ctx, '#f4ecd8', ox, oy - 1, 1, 3); px(ctx, '#f4ecd8', ox + 5, oy - 1, 1, 3); px(ctx, '#c8b898', ox + 1, oy + 1, 4, 1); }
+        else { const c = B.cliff; px(ctx, c[0], ox, oy + 1, 3, 2); px(ctx, c[2], ox, oy, 2, 1); px(ctx, c[1], ox + 4, oy + 2, 2, 1); px(ctx, c[2], ox + 4, oy + 1, 1, 1); }
+        break;
+      case 'ember': // brasa no chão (pisca)
+        px(ctx, '#1a0c10', ox - 1, oy + 1, 5, 1); px(ctx, '#1a0c10', ox + 1, oy, 2, 3); px(ctx, '#a8200a', ox + 1, oy + 1, 2, 1);
+        if (curGlints) curGlints.push({ x: ox + 1, y: oy + 1, c: '#ffb040', ph: d * 60 });
+        break;
+      case 'ice': // lasquinha de gelo
+        px(ctx, '#ffffff', ox + 1, oy - 1, 1, 4); px(ctx, '#b0e0ff', ox, oy + 1, 3, 1); px(ctx, '#d8f4ff', ox + 3, oy + 2, 1, 1);
+        if (curGlints && alt) curGlints.push({ x: ox + 1, y: oy - 1, c: '#ffffff', ph: d * 60 });
+        break;
+      case 'star': // estrelinha caída
+        px(ctx, '#ffe060', ox + 1, oy - 1, 1, 3); px(ctx, '#ffe060', ox, oy, 3, 1); px(ctx, '#fff8c0', ox + 1, oy);
+        if (curGlints) curGlints.push({ x: ox + 1, y: oy, c: '#ffffff', ph: d * 60 });
+        break;
+      case 'crys': { // cristalzinho
+        const c = alt ? ['#8ae8ff', '#4a9ac8'] : ['#ff9ac8', '#b05a8a'];
+        px(ctx, sh, ox - 1, oy + 3, 5, 1); px(ctx, c[1], ox, oy, 3, 3); px(ctx, c[0], ox + 1, oy - 2, 1, 4); px(ctx, c[0], ox, oy + 1, 1, 1); px(ctx, '#ffffff', ox + 1, oy - 2);
+        if (curGlints) curGlints.push({ x: ox + 1, y: oy - 2, c: '#ffffff', ph: d * 60 });
+        break;
+      }
+    }
+  }
   function drawGround(ctx, B, x, y, tx, ty, seed) {
     const g = B.g, C = groundCols(B);
     const img = ctx.createImageData(TS, TS), d = img.data;
@@ -75,7 +125,7 @@
     } else if (v < 0.07 && FLOWERY[B.amb]) { // florzinha
       const ox = x + 3 + ((v * 9000) | 0) % 10, oy = y + 3 + ((v * 50000) | 0) % 10, col = B.acc[((v * 1000) | 0) % 2 ? 2 : 0];
       px(ctx, g[0], ox, oy + 1); px(ctx, col, ox - 1, oy); px(ctx, col, ox + 1, oy); px(ctx, col, ox, oy - 1); px(ctx, '#ffe860', ox, oy);
-    }
+    } else drawDetail(ctx, B, x, y, tx, ty, seed, false);
   }
   function drawPath(ctx, B, x, y, tx, ty, nb, seed) {
     const p = B.p, g = B.g;
@@ -113,6 +163,7 @@
     else if (B.amb === 'snow' && a < 0.3) { px(ctx, '#ffffff', x + ((a * 900) | 0) % 15, y + ((a * 5000) | 0) % 15); }
     else if (B.amb === 'ember' && a < 0.15) { const ox = x + 3 + ((a * 900) | 0) % 9, oy = y + 5 + ((a * 5000) | 0) % 7; px(ctx, p[0], ox, oy, 4, 1); px(ctx, p[0], ox + 3, oy + 1, 3, 1); px(ctx, '#ff9a2a', ox + 2, oy); }
     else if (a < 0.25) { const ox = x + 2 + ((a * 900) | 0) % 11, oy = y + 3 + ((a * 5000) | 0) % 10; px(ctx, p[1], ox, oy + 1, 2, 1); px(ctx, p[2], ox, oy, 2, 1); }
+    else drawDetail(ctx, B, x, y, tx, ty, seed, true);
     // borda orgânica contra o chão comum
     if (!nb) return;
     const isSec = ch => ch === ':' || ch === '#' || ch === '~' || ch === 'H' || ch === 'W' || ch === ',' || ch === 'D' || ch === '=' || ch == null;
@@ -157,10 +208,28 @@
       const len = 3 + ((a * 3) | 0);
       for (let k = 0; k < len; k++) { const xx = ox + k; if (xx >= 0 && xx < TS) px(ctx, k === 0 || k === len - 1 ? w[2] : w[3], x + xx, y + oy); }
     }
-    // margem com espuma
     const land = ch => ch !== '~' && ch !== '=' && ch !== undefined && ch !== null;
+    const up = nb(0, -1);
+    // reflexo escuro e ondulante de árvores, casas e penhascos na margem de cima
+    if (up === 'T' || up === 'H' || up === '#' || up === 'W') { const wob = Math.round(Math.sin(t * 1.6 + tx * 0.9) * 1.2); px(ctx, 'rgba(10,20,40,0.28)', x + 1 + wob, y + 3, TS - 2, 4); px(ctx, 'rgba(10,20,40,0.16)', x + 2 - wob, y + 7, TS - 4, 2); }
+    const pl = hsh(tx, ty, 91);
+    if (B.amb === 'ember') { // lava: bolhas que estouram
+      const k = (t * 0.7 + pl * 5) % 1; if (k < 0.3) { const bx = x + 3 + ((pl * 911) | 0) % 9, by = y + 4 + ((pl * 5003) | 0) % 8, r = k < 0.2 ? 1 : 2; px(ctx, w[3], bx - r, by, r * 2 + 1, 1); px(ctx, w[3], bx, by - r, 1, r * 2 + 1); if (k > 0.2) px(ctx, w[1], bx, by, 1, 1); }
+    } else if (FLOWERY[B.amb] && !land(up) && pl < 0.13) { // vitória-régia
+      const bob = Math.sin(t * 1.3 + tx + ty) > 0 ? 1 : 0, lx = x + 3 + ((pl * 911) | 0) % 6, ly = y + 5 + ((pl * 5003) | 0) % 5 + bob;
+      px(ctx, w[0], lx, ly + 3, 7, 1); px(ctx, '#3a8a3a', lx, ly, 7, 3); px(ctx, '#3a8a3a', lx + 1, ly - 1, 5, 5); px(ctx, '#6ac05a', lx + 1, ly - 1, 3, 2); px(ctx, w[1], lx + 4, ly + 1, 3, 1);
+      if (pl < 0.045) { px(ctx, '#ff9ac8', lx + 2, ly - 2, 3, 2); px(ctx, '#ffffff', lx + 3, ly - 2); px(ctx, '#ffe060', lx + 3, ly - 1); }
+    } else if (B.amb === 'bubble' && pl < 0.1) { // algas balançando no raso
+      const sw = Math.sin(t * 1.8 + tx) > 0 ? 1 : 0, ax = x + 4 + ((pl * 911) | 0) % 8;
+      px(ctx, '#2a7a5a', ax, y + 9, 1, 6); px(ctx, '#3a9a6a', ax + sw, y + 7, 1, 3); px(ctx, '#2a7a5a', ax + 3, y + 11, 1, 4); px(ctx, '#3a9a6a', ax + 3 - sw, y + 10, 1, 2);
+    }
+    // margem com espuma
     const f = (Math.floor(t * 4 + tx + ty) % 4);
-    if (land(nb(0, -1))) { px(ctx, B.cliff[3], x, y, TS, 2); px(ctx, w[3], x, y + 2, TS, 1); for (let k = f; k < TS; k += 4) px(ctx, '#ffffff', x + k, y + 3); }
+    if (land(up)) {
+      px(ctx, B.cliff[3], x, y, TS, 2); px(ctx, w[3], x, y + 2, TS, 1); for (let k = f; k < TS; k += 4) px(ctx, '#ffffff', x + k, y + 3);
+      if (FLOWERY[B.amb] && pl > 0.72 && up !== '=') { const sw = Math.sin(t * 1.5 + tx * 2) > 0.4 ? 1 : 0, rx = x + 2 + ((pl * 977) | 0) % 9; // juncos na margem
+        px(ctx, '#2f6b3a', rx, y + 1, 1, 6); px(ctx, '#4a9a3c', rx + 2 + sw, y, 1, 5); px(ctx, '#6a4428', rx + 2 + sw, y - 2, 1, 2); px(ctx, '#4a9a3c', rx + 4, y + 2, 1, 4); }
+    }
     if (land(nb(0, 1))) { px(ctx, w[3], x, y + TS - 2, TS, 1); for (let k = (f + 2) % 4; k < TS; k += 4) px(ctx, '#ffffff', x + k, y + TS - 1); }
     if (land(nb(-1, 0))) { px(ctx, w[3], x, y, 1, TS); px(ctx, w[2], x + 1, y, 1, TS); }
     if (land(nb(1, 0))) { px(ctx, w[3], x + TS - 1, y, 1, TS); px(ctx, w[2], x + TS - 2, y, 1, TS); }
@@ -403,6 +472,8 @@
     const ctx = base.getContext('2d'), octx = over.getContext('2d');
     const seed = screen.seed || 1;
     const live = []; // tiles animados
+    const chimneys = [], trees = [], glints = [];
+    curDet = DET_BY_NAME[screen.biome] || null; curGlints = glints;
     const groundUnder = ch => ':'.includes(ch) ? 'sec' : 'g';
     for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
       const ch = at(tx, ty), x = tx * TS, y = ty * TS;
@@ -440,6 +511,7 @@
           // tronco na base, copa por cima
           ctx.drawImage(tc, 0, 30, 32, 14, x - 8 + jx, y + 2, 32, 14);
           octx.drawImage(tc, 0, 0, 32, 30, x - 8 + jx, y - 28 + 40, 32, 30);
+          if (kind === 'round' || kind === 'big') trees.push({ x: x + 8 + jx, y: y - 14 });
           break;
         }
       }
@@ -457,6 +529,7 @@
       const hue = (screen.roofs && screen.roofs.shift()) || [8, 200, 140, 30, 280][(tx * 7 + ty) % 5];
       const overShift = Gfx.makeCanvas(over.width, over.height);
       drawHouse(base, overShift, rect, B, seed, hue);
+      chimneys.push({ x: rect.x * TS + rect.w * TS - 11, y: rect.y * TS - 7 });
       // copia telhado para a camada over (com deslocamento de 40)
       octx.drawImage(overShift, 0, 0, over.width, over.height - 40, 0, 40, over.width, over.height - 40);
       // porta
@@ -466,7 +539,8 @@
         px(ctx, '#3a2010', X + 3, Y, 10, 14); px(ctx, '#7a4a28', X + 4, Y + 1, 8, 13); px(ctx, '#9a6234', X + 5, Y + 2, 2, 11); px(ctx, '#ffd84a', X + 10, Y + 7, 1, 2);
       }
     }
-    return { base, over, live, B };
+    curDet = null; curGlints = null;
+    return { base, over, live, B, chimneys, trees, glints };
   }
   function drawCasaFloor(ctx, B, x, y, tx, ty, ch, nb) {
     if (ch === '#' || ch === 'W') {
@@ -513,5 +587,29 @@
     }
   }
 
-  window.Tiles = { TS, COLS, ROWS, BIOMES, SOLID, bake, drawLive, drawGrassOver, treeCanvas };
+  // Objetos interativos do mapa: arbusto (corta) e pote (quebra). Canvas 16x16 em cache por bioma.
+  const objCache = {};
+  const POT_COLORS = { deserto: ['#5a2a1a', '#b8643a', '#e09a5a', '#f8c890'], picos: ['#2a3a5a', '#5a7ab0', '#8ab0e0', '#d8ecff'], caverna: ['#2a2440', '#6a5a9a', '#9a8ac8', '#d0c8f0'],
+    vulcao: ['#2a1418', '#7a3a30', '#a85a40', '#e09060'], ceu: ['#5a4a8a', '#a89ae0', '#d0c8f8', '#ffffff'], def: ['#4a2a18', '#a8603e', '#c8845a', '#f0c090'] };
+  function objSprite(kind, B, biome) {
+    const key = kind + ':' + (biome || '') + ':' + B.g.join();
+    if (objCache[key]) return objCache[key];
+    const c = Gfx.makeCanvas(16, 16), x = c.getContext('2d');
+    if (kind === 'bush') {
+      drawBush(x, B, 0, 0);
+      const a = B.acc[0]; px(x, a, 5, 6); px(x, a, 10, 9); px(x, '#ffffff', 5, 6); // frutinhas: chama a atenção
+    } else if (kind === 'pot') {
+      const grp = /deserto/.test(biome) ? 'deserto' : /picos/.test(biome) ? 'picos' : /vulcao/.test(biome) ? 'vulcao' : /ceu|castelo|torre/.test(biome) ? 'ceu' : /caverna|grutas|masmorra/.test(biome) ? 'caverna' : 'def';
+      const P = POT_COLORS[grp];
+      px(x, 'rgba(30,20,60,0.3)', 2, 13, 12, 3);
+      px(x, '#241a30', 3, 4, 10, 11); px(x, '#241a30', 2, 6, 12, 7); px(x, '#241a30', 4, 1, 8, 4);
+      px(x, P[1], 3, 6, 10, 7); px(x, P[1], 4, 5, 8, 9); px(x, P[2], 4, 6, 4, 5); px(x, P[3], 5, 6, 1, 3);
+      px(x, P[0], 4, 12, 8, 1); px(x, P[0], 9, 7, 3, 5);
+      px(x, P[2], 5, 2, 6, 2); px(x, P[3], 5, 2, 3, 1); px(x, '#241a30', 6, 3, 4, 1); // boca
+      px(x, P[3], 3, 9, 10, 1); px(x, P[0], 3, 10, 10, 1); // faixa
+    }
+    objCache[key] = c; return c;
+  }
+
+  window.Tiles = { TS, COLS, ROWS, BIOMES, SOLID, bake, drawLive, drawGrassOver, treeCanvas, objSprite };
 })();

@@ -4,6 +4,8 @@
   const OY = 8; // faixa do HUD
   const SCREENS = {};
   const REGIONS = {};
+  const DIRS = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
+  const DV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const NPC_PITCH = { vovo: 0.9, galinha: 1.5, pipoca: 1.6, sapo_gugu: 0.8, esquilo: 1.6, espelho: 0.7, raposa: 1.4, chuvisca: 1.2 };
 
   // ---------- Estado global ----------
@@ -81,7 +83,74 @@
   const bakeCache = {};
   function colorLoss() { const P = Game.p; if (!P || P.flags.final_feliz) return 0; const n = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'].filter(f => P.flags[f]).length; return Math.max(0, 0.26 - n * 0.033); }
   function desat(c, k) { if (k <= 0.01) return; const x = c.getContext('2d'); x.save(); x.globalCompositeOperation = 'saturation'; x.globalAlpha = k; x.fillStyle = '#808080'; x.fillRect(0, 0, c.width, c.height); x.restore(); }
-  function getBaked(scr) { const k = colorLoss(); const key = scr.id + ':' + k.toFixed(3); if (!bakeCache[key]) { const b = Tiles.bake(scr); desat(b.base, k); desat(b.over, k); bakeCache[key] = b; } return bakeCache[key]; }
+  function getBaked(scr) { const k = colorLoss(); const key = scr.id + ':' + k.toFixed(3); if (!bakeCache[key]) { const plan = planScreen(scr); const b = Tiles.bake(Object.assign({}, scr, { map: plan.bakeMap })); desat(b.base, k); desat(b.over, k); bakeCache[key] = b; } return bakeCache[key]; }
+
+  // ---------- Objetos interativos (arbustos, potes, brilhos escondidos) ----------
+  // Plano estático por tela, só a partir do mapa: quais '%' viram arbusto/pote vivo, quais 'o' viram pote
+  // e onde fica o brilho escondido. Nada que possa abrir caminho novo vira quebrável (checagem de conectividade).
+  const N = COLS * ROWS;
+  const ENT_SOLID = new Set(['C', 'S', 'F', 'B', 'b', 'I', 'L', 'K', 'R', 'M', 'Z', '*']);
+  const REMOVABLE = new Set(['%', 'o', 'x', 'k', 'I', 'b', 'B', 'K']);
+  const lab = new Int16Array(N), stk = new Int16Array(N), occ = new Uint8Array(N);
+  function strHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  // rotula componentes de chão andável; walk(i) diz se o tile i é andável. Devolve o tamanho de cada componente.
+  function label(walk) {
+    lab.fill(-1); const sizes = [];
+    for (let i = 0; i < N; i++) {
+      if (lab[i] >= 0 || !walk(i)) continue;
+      const id = sizes.length; let sp = 0, n = 0; stk[sp++] = i; lab[i] = id;
+      while (sp) {
+        const c = stk[--sp]; n++; const cx = c % COLS, cy = (c / COLS) | 0;
+        if (cx > 0 && lab[c - 1] < 0 && walk(c - 1)) { lab[c - 1] = id; stk[sp++] = c - 1; }
+        if (cx < COLS - 1 && lab[c + 1] < 0 && walk(c + 1)) { lab[c + 1] = id; stk[sp++] = c + 1; }
+        if (cy > 0 && lab[c - COLS] < 0 && walk(c - COLS)) { lab[c - COLS] = id; stk[sp++] = c - COLS; }
+        if (cy < ROWS - 1 && lab[c + COLS] < 0 && walk(c + COLS)) { lab[c + COLS] = id; stk[sp++] = c + COLS; }
+      }
+      sizes.push(n);
+    }
+    return sizes;
+  }
+  // tirar o objeto de (x,y) não liga dois pedaços que estavam separados?
+  function sameSide(x, y) {
+    let first = -2;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+      const l = lab[ny * COLS + nx]; if (l < 0) continue;
+      if (first === -2) first = l; else if (l !== first) return false;
+    }
+    return true;
+  }
+  const plans = {};
+  function planScreen(scr) {
+    if (plans[scr.id]) return plans[scr.id];
+    const map = scr.map, sd = strHash(scr.id);
+    const indoor = /^(casa|caverna|grutas|masmorra)/.test(scr.biome);
+    const hasZ = map.some(r => r.indexOf('Z') >= 0);
+    occ.fill(0);
+    (scr.npcs || []).forEach(n => { if (n.x >= 0 && n.y >= 0 && n.x < COLS && n.y < ROWS) occ[n.y * COLS + n.x] = 1; });
+    (scr.deco || []).forEach(d => { if (d.solid !== false && d.x >= 0 && d.y >= 0 && d.x < COLS && d.y < ROWS) occ[d.y * COLS + d.x] = 1; });
+    const chAt = i => map[(i / COLS) | 0][i % COLS];
+    const sizes = label(i => { const ch = chAt(i); return !occ[i] && !Tiles.SOLID.has(ch) && !ENT_SOLID.has(ch); });
+    const isolated = (x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = map[y + dy]; const ch = r && r[x + dx]; if (ch && REMOVABLE.has(ch)) return false; } return true; };
+    const objs = [], rows = map.map(r => r.split(''));
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const ch = map[y][x]; if (ch !== '%' && ch !== 'o') continue;
+      const hv = hash(x, y, sd % 9973), safe = !hasZ && isolated(x, y) && sameSide(x, y);
+      if (ch === '%') { objs.push({ x, y, kind: indoor && safe && hv < 0.5 ? 'pot' : 'bush', cut: !hasZ }); rows[y][x] = '.'; }
+      else if (safe && !scr.puzzle && hv < (indoor || scr.safe ? 0.5 : 0.26)) { objs.push({ x, y, kind: 'pot', cut: true }); rows[y][x] = '.'; }
+    }
+    // brilho escondido: só em parte das telas de aventura, num chão do maior pedaço andável
+    let hidden = null;
+    if (!scr.safe && scr.biome !== 'casa' && sd % 100 < 45 && sizes.length) {
+      let big = 0; for (let i = 1; i < sizes.length; i++) if (sizes[i] > sizes[big]) big = i;
+      const busy = new Set(); (scr.warps || []).forEach(w => busy.add(w.x + ',' + w.y)); (scr.enemies || []).forEach(e => busy.add(e.x + ',' + e.y));
+      (scr.triggers || []).forEach(t => { for (let yy = t.y; yy < t.y + (t.h || 1); yy++) for (let xx = t.x; xx < t.x + (t.w || 1); xx++) busy.add(xx + ',' + yy); });
+      const cand = [];
+      for (let y = 2; y < ROWS - 2; y++) for (let x = 2; x < COLS - 2; x++) { const ch = map[y][x]; if ((ch === '.' || ch === ':' || ch === ',') && lab[y * COLS + x] === big && !busy.has(x + ',' + y)) cand.push([x, y]); }
+      if (cand.length) { const c = cand[(sd >>> 7) % cand.length]; hidden = { x: c[0], y: c[1] }; }
+    }
+    return (plans[scr.id] = { bakeMap: rows.map(r => r.join('')), objs, hidden });
+  }
 
   const World = {
     scr: null, baked: null, ents: [], player: null, busy: false, idle: 0, trail: [], ambient: [],
@@ -94,7 +163,7 @@
       const scr = SCREENS[id];
       if (!scr) { console.error('Tela inexistente', id); return; }
       this.scr = scr; this.baked = getBaked(scr);
-      this.map = scr.map.map(r => r.split(''));
+      this.map = planScreen(scr).bakeMap.map(r => r.split(''));
       const P = Game.p; P.screen = id; P.x = x; P.y = y; if (dir) P.dir = dir;
       P.visited = P.visited || {}; P.visited[scr.region] = true;
       this.player = { x, y, px: x * TS, py: y * TS, dir: P.dir, moving: false, frame: 0, anim: 0, jump: 0, swing: 0, inv: 0, slide: null };
@@ -103,6 +172,7 @@
       let cut = false; for (const k in P.flags) if (k.startsWith('cut:' + id + ':')) { const [cx, cy] = k.split(':').pop().split(',').map(Number); if (this.map[cy] && this.map[cy][cx] === 'x') { this.map[cy][cx] = '.'; cut = true; } }
       if (cut) { const b = Tiles.bake(Object.assign({}, scr, { map: this.map.map(r => r.join('')) })); desat(b.base, colorLoss()); desat(b.over, colorLoss()); this.baked = b; }
       this.buildEntities();
+      this.setupFx();
       Audio.play(scr.music);
       if (scr.respawn !== false && scr.safe) P.respawn = { screen: id, x, y };
       this.entry = { screen: id, x, y };
@@ -142,7 +212,11 @@
         const def = Data.ENEMIES[e.type]; const lvl = (e.lvl || def.lvl) + lvlBoost;
         ents.push({ kind: 'enemy', type: e.type, lvl, group: e.group, x: e.x, y: e.y, px: e.x * TS, py: e.y * TS, dir: 'down', solid: true, t: Math.random(), cool: 1 + Math.random(), hidden: this.map[e.y][e.x] === '"', stun: 0, anim: Math.random() * 10, home: { x: e.x, y: e.y } });
       });
-      (scr.deco || []).forEach(d => ents.push(Object.assign({ kind: 'deco', solid: d.solid !== false, px: d.x * TS, py: d.y * TS }, d)));
+      (scr.deco || []).forEach(d => ents.push(Object.assign({ kind: 'deco', solid: d.solid !== false, px: d.x * TS, py: d.y * TS, breakable: d.type === 'pot' && d.solid !== false }, d)));
+      // arbustos e potes vivos (renascem a cada visita) e o brilho escondido (fica achado para sempre)
+      const plan = planScreen(scr);
+      for (const o of plan.objs) ents.push({ kind: o.kind, x: o.x, y: o.y, px: o.x * TS, py: o.y * TS, solid: true, cut: o.cut, shake: 0 });
+      if (plan.hidden) { const flag = 'hid:' + scr.id; if (!P.flags[flag]) ents.push({ kind: 'hidden', x: plan.hidden.x, y: plan.hidden.y, px: plan.hidden.x * TS, py: plan.hidden.y * TS, solid: false, flag, ph: Math.random() * 6 }); }
       this.ents = ents; this.pressOrder = [];
       this.computeBeam();
     },
@@ -206,6 +280,8 @@
       const P = Game.p; P.playTime += 1 / 60;
       Gfx.Particles.update();
       this.updateAmbient();
+      this.updateFx();
+      this.trackPad();
       if (this.banner) { this.banner.t++; if (this.banner.t > 150) this.banner = null; }
       if (this.transition) { this.transition.t += 1 / 24; if (this.transition.t >= 1) this.transition = null; return; }
       if (this.spiral) { this.spiral.t++; if (this.spiral.t >= 50) { const s = this.spiral; this.spiral = null; s.done(); } return; }
@@ -213,6 +289,7 @@
       if (pl.inv > 0) pl.inv--;
       this.updateEnemies();
       this.ents.forEach(e => { if (e.kind === 'npc') { e.anim += 1 / 60; if (e.wander && !this.busy) this.wanderNpc(e); } });
+      this.updateDrops();
       if (this.busy) return;
       if (Input.pressed('menu')) { Audio.sfx('ok'); Engine.push(Menu.create()); return; }
       this.updatePlayer();
@@ -227,23 +304,30 @@
     updatePlayer() {
       const pl = this.player, P = Game.p;
       if (pl.swing > 0) pl.swing--;
+      // correr: segurar B (teclado ou botão), arrastar o direcional até a borda ou toque duplo nele.
+      // O passo continua de tile em tile (4 px por quadro divide 16), então nada é atravessado.
+      const pad = Input.pad;
+      pl.run = Input.held('b') || this.runLatch || (pad.active && pad.dx * pad.dx + pad.dy * pad.dy > 24 * 24);
       if (pl.moving) {
-        const sp = pl.jump > 0 ? 2 : (pl.slide ? 3 : 2);
+        const running = pl.run && !pl.jump && !pl.slide;
+        const sp = pl.jump > 0 ? 2 : (pl.slide ? 3 : running ? 4 : 2);
         const tx = pl.x * TS, ty = pl.y * TS;
         pl.px += Math.sign(tx - pl.px) * Math.min(sp, Math.abs(tx - pl.px));
         pl.py += Math.sign(ty - pl.py) * Math.min(sp, Math.abs(ty - pl.py));
-        pl.anim += 1;
-        if (pl.anim % 8 === 0) { pl.frame = (pl.frame + 1) % 4; if (pl.frame % 2 === 1 && !pl.jump) Audio.sfx('step'); }
+        pl.anim += 1; pl.idleT = 0;
+        if (pl.anim % (running ? 5 : 8) === 0) { pl.frame = (pl.frame + 1) % 4; if (pl.frame % 2 === 1 && !pl.jump) Audio.sfx('step'); }
+        if (running && pl.anim % 4 === 0) this.dust(pl);
         if (pl.jump > 0) pl.jump++;
         if (pl.px === tx && pl.py === ty) { pl.moving = false; pl.jump = 0; this.arrive(); }
         return;
       }
+      pl.idleT = (pl.idleT || 0) + 1;
       if (pl.slide) { // gelo: continua deslizando
         if (!this.tryMove(pl.slide.dx, pl.slide.dy, true)) pl.slide = null;
         return;
       }
-      const dirs = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
-      let moved = false;
+      const dirs = DIRS;
+      let moved = false; if (!this.anyDir()) pl.bumpT = 0;
       for (const [d, dx, dy] of dirs) {
         if (Input.held(d)) {
           this.idle = 0;
@@ -255,11 +339,23 @@
       }
       if (!moved) pl.frame = 0;
       if (Input.pressed('a')) { this.idle = 0; this.interact(); }
-      // segurar B por 1,5 s reinicia os blocos da tela (puzzle travado)
-      if (Input.held('b') && this.ents.some(e => e.kind === 'block')) { this.holdB = (this.holdB || 0) + 1; if (this.holdB === 90) { this.holdB = 0; this.resetBlocks(); } } else this.holdB = 0;
+      // segurar B por 1,5 s parado (sem direção) reinicia os blocos da tela (puzzle travado)
+      if (Input.held('b') && !moved && !this.anyDir() && this.ents.some(e => e.kind === 'block')) { this.holdB = (this.holdB || 0) + 1; if (this.holdB === 90) { this.holdB = 0; this.resetBlocks(); } } else this.holdB = 0;
       if (this.idle > 25 && !this.hintShown['b' + this.scr.id] && P.flags.pipoca && this.ents.some(e => e.kind === 'block') && this.scr.puzzle && !P.flags['solved:' + this.scr.id]) {
         this.hintShown['b' + this.scr.id] = true; this.run(async G => { await G.pipoca('Pedra travou? Segure o botão B para recomeçar!'); });
       }
+    },
+    anyDir() { return Input.held('up') || Input.held('down') || Input.held('left') || Input.held('right'); },
+    // toque duplo no direcional liga a corrida até soltar
+    trackPad() {
+      const pad = Input.pad, now = Engine.t;
+      if (pad.active && !this._padWas) { if (now - (this._padUpAt || -9) < 0.3 && (this._padUpAt || 0) - (this._padDownAt || -9) < 0.3) this.runLatch = true; this._padDownAt = now; }
+      if (!pad.active && this._padWas) { this._padUpAt = now; this.runLatch = false; }
+      this._padWas = pad.active;
+    },
+    dust(pl) {
+      const B = this.baked.B, c = B.p[3], d = DV[pl.dir];
+      for (let i = 0; i < 2; i++) Gfx.Particles.add({ x: pl.px + 8 - d[0] * 4 + (Math.random() - 0.5) * 6, y: pl.py + OY + 14 - d[1] * 2, vx: -d[0] * 0.4 + (Math.random() - 0.5) * 0.4, vy: -0.25 - Math.random() * 0.3, life: 14 + Math.random() * 8, color: i ? '#f4ecdc' : c, size: 2, drag: 0.9 });
     },
     resetBlocks() {
       const scr = this.scr, map = scr.map;
@@ -317,6 +413,7 @@
       const sf = this.entAt(pl.x, pl.y, e => e.kind === 'sunflower');
       if (sf && !sf.pressed) { sf.pressed = true; this.pressOrder.push(sf.id); Audio.sfx('star'); this.checkPuzzle(); }
       this.checkPlates();
+      this.stepSurprises(pl);
       for (const t of (this.scr.triggers || [])) {
         if (pl.x >= t.x && pl.x < t.x + (t.w || 1) && pl.y >= t.y && pl.y < t.y + (t.h || 1)) {
           if (t.once && P.flags[t.once]) continue;
@@ -368,8 +465,10 @@
       const pl = this.player, P = Game.p;
       const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[pl.dir];
       const fx = pl.x + d[0], fy = pl.y + d[1];
-      const e = this.entAt(fx, fy, e => !e.dead && e.kind !== 'plate' && e.kind !== 'sunflower' && e.kind !== 'pickup');
+      const e = this.entAt(fx, fy, e => !e.dead && e.kind !== 'plate' && e.kind !== 'sunflower' && e.kind !== 'pickup' && e.kind !== 'drop' && e.kind !== 'hidden');
       if (e) {
+        if (e.kind === 'bush') { this.swing(); this.hitBush(e); return; }
+        if (e.kind === 'pot' || (e.kind === 'deco' && e.breakable)) { this.swing(); this.breakPot(e); return; }
         if (e.kind === 'npc') {
           const back = { up: 'down', down: 'up', left: 'right', right: 'left' };
           const old = e.dir; if (!e.fixed) e.dir = back[pl.dir];
@@ -410,6 +509,90 @@
         return;
       }
       this.swing();
+    },
+    // ---- Arbustos, potes, grama e brilhos ----
+    // pode tirar este objeto sem abrir caminho novo? (checa com o estado atual da tela)
+    canRemove(t) {
+      occ.fill(0);
+      for (const e of this.ents) if (e.solid && !e.dead && e.kind !== 'enemy' && e.x >= 0 && e.y >= 0 && e.x < COLS && e.y < ROWS) occ[e.y * COLS + e.x] = 1;
+      occ[t.y * COLS + t.x] = 1; // o próprio objeto ainda bloqueia
+      const m = this.map;
+      label(i => { const ch = m[(i / COLS) | 0][i % COLS]; return !occ[i] && !Tiles.SOLID.has(ch); });
+      return sameSide(t.x, t.y);
+    },
+    removeEnt(e) { const i = this.ents.indexOf(e); if (i >= 0) this.ents.splice(i, 1); e.dead = true; },
+    hitBush(e) {
+      const P = Game.p, cx = e.px + 8, cy = e.py + OY + 8, B = this.baked.B;
+      if (P.abilities.cortar && e.cut && this.canRemove(e)) {
+        this.removeEnt(e); Audio.sfx('leaf');
+        Gfx.Particles.burst(cx, cy, 14, { colors: [B.g[1], B.g[2], B.g[3]], speed: 1.5, g: 0.06, life: 30, size: 2 });
+        this.dropLoot(e.x, e.y, 'bush');
+        return;
+      }
+      e.shake = 16; Audio.sfx('leaf');
+      Gfx.Particles.burst(cx, cy - 4, 3, { colors: [B.g[2], B.g[3]], speed: 0.8, g: 0.04, life: 30 });
+      if (!P.abilities.cortar && P.flags.pipoca && !this.hintShown.bushcut) { this.hintShown.bushcut = true; this.run(async G => { await G.pipoca('Arbusto fofinho! Com uma espada afiada, dá para cortar.'); }); }
+    },
+    breakPot(e) {
+      const cx = e.px + 8, cy = e.py + OY + 8;
+      if (!this.canRemove(e)) { e.shake = 10; Audio.sfx('bump'); return; }
+      this.removeEnt(e); Audio.sfx('hit'); Audio.sfx('block'); Engine.shake = Math.max(Engine.shake, 2);
+      Gfx.Particles.burst(cx, cy, 12, { colors: ['#a8603e', '#c8845a', '#5a3418', '#f0c090'], speed: 1.8, g: 0.14, life: 28, size: 2 });
+      this.dropLoot(e.x, e.y, 'pot');
+    },
+    // sorteia a recompensa pequena; cristal é raro e no máximo 1 por visita
+    dropLoot(x, y, src) {
+      const r = Math.random();
+      const pCoin = src === 'pot' ? 0.5 : 0.42, pApple = src === 'pot' ? 0.14 : 0.12, pCrys = src === 'pot' ? 0.06 : 0.04;
+      if (r < pCrys && !this.crysDropped) { this.crysDropped = true; this.spawnDrop(x, y, x, y, 'cristal', 1); }
+      else if (r < pCrys + pApple) this.spawnDrop(x, y, x, y, 'maca', 1);
+      else if (r < pCrys + pApple + pCoin) this.spawnDrop(x, y, x, y, 'moedas', src === 'pot' ? 1 + ((Math.random() * 3) | 0) : 1);
+    },
+    spawnDrop(fx, fy, tx, ty, item, qty, flag) {
+      this.ents.push({ kind: 'drop', x: tx, y: ty, px: fx * TS, py: fy * TS, sx: fx * TS, sy: fy * TS, solid: false, item, qty, flag, z: 0, vz: -2.8, t: 0 });
+      if (item === 'cristal') Audio.sfx('star');
+    },
+    updateDrops() {
+      const pl = this.player; if (!pl) return;
+      for (let i = this.ents.length - 1; i >= 0; i--) {
+        const d = this.ents[i]; if (d.kind !== 'drop') continue;
+        d.t++;
+        if (d.vz !== 0 || d.z < 0) { d.z += d.vz; d.vz += 0.25; if (d.z >= 0) { d.z = 0; d.vz = d.vz > 1 ? -d.vz * 0.4 : 0; if (d.vz) Audio.sfx('cursor'); } }
+        const k = Math.min(1, d.t / 22); d.px = d.sx + (d.x * TS - d.sx) * k; d.py = d.sy + (d.y * TS - d.sy) * k;
+        if (d.t > 14 && !this.busy && Math.abs(d.px - pl.px) < 11 && Math.abs(d.py - pl.py) < 11) { this.ents.splice(i, 1); this.collect(d); }
+      }
+    },
+    collect(d) {
+      const P = Game.p;
+      if (d.item === 'moedas') { P.coins += d.qty; UI.toast('+' + d.qty, UI.icon('moeda')); Audio.sfx('star'); }
+      else if (d.item === 'maca') { P.bag.maca = (P.bag.maca || 0) + 1; UI.toast('Maçã!', UI.icon('maca')); Audio.sfx('item'); }
+      else if (d.item === 'cristal') { P.crystals += d.qty; UI.toast(d.qty > 1 ? '+' + d.qty + ' Cristais!' : 'Um Cristal!', UI.icon('cristal')); Audio.sfx('item'); }
+      if (d.flag) P.flags[d.flag] = true;
+      Gfx.Particles.burst(d.px + 8, d.py + OY + 6, 8, { colors: ['#fff6a0', '#ffffff', '#ffd84a'], speed: 1.1, g: -0.02, life: 20 });
+    },
+    // surpresas ao pisar: grama alta pode esconder moeda, flores soltam pétalas, brilho revela tesouro
+    stepSurprises(pl) {
+      const ch = this.tileAt(pl.x, pl.y), i = pl.y * COLS + pl.x, B = this.baked.B;
+      if (ch === '"') {
+        Gfx.Particles.burst(pl.px + 8, pl.py + OY + 10, 3, { colors: [B.g[2], B.g[3]], speed: 0.9, g: 0.05, life: 18 });
+        if (!this.grassSeen[i]) {
+          this.grassSeen[i] = 1;
+          if (Math.random() < 0.07) { // a moeda pula para um lado livre
+            const d = DV[pl.dir], opts = [[d[1], d[0]], [-d[1], -d[0]], [-d[0], -d[1]]];
+            let tx = pl.x, ty = pl.y; for (const [ox, oy] of opts) { const nx = pl.x + ox, ny = pl.y + oy; if (this.tileAt(nx, ny) !== null && !this.blocked(nx, ny)) { tx = nx; ty = ny; break; } }
+            this.spawnDrop(pl.x, pl.y, tx, ty, 'moedas', 1); Audio.sfx('cursor');
+          }
+        }
+      } else if (ch === 'f') {
+        Gfx.Particles.burst(pl.px + 8, pl.py + OY + 8, 4, { colors: [B.acc[0], B.acc[1], '#ffffff'], speed: 0.9, g: -0.01, life: 34 });
+      }
+      const h = this.entAt(pl.x, pl.y, e => e.kind === 'hidden');
+      if (h) {
+        this.removeEnt(h); Audio.sfx('chest');
+        Gfx.Particles.burst(h.px + 8, h.py + OY + 8, 16, { colors: ['#fff6a0', '#ffd84a', '#ffffff'], speed: 1.6, g: 0.02, life: 30 });
+        if (hash(pl.x, pl.y, strHash(this.scr.id) % 977) < 0.5) this.spawnDrop(h.x, h.y, h.x, h.y, 'cristal', 1, h.flag);
+        else this.spawnDrop(h.x, h.y, h.x, h.y, 'moedas', 4 + ((hash(pl.y, pl.x, 7) * 4) | 0), h.flag);
+      }
     },
     swing() {
       const pl = this.player; if (pl.swing > 0) return;
@@ -545,28 +728,41 @@
       if (this.blocked(nx, ny)) { for (let k = 1; k < 6; k++) { for (const s of [1, -1]) { const tx = dx ? nx : nx + k * s, ty = dy ? ny : ny + k * s; if (this.tileAt(tx, ty) !== null && !this.blocked(tx, ty)) { this.player.x = tx; this.player.y = ty; this.player.px = tx * TS; this.player.py = ty * TS; k = 99; break; } } } }
       this.transition = { old, dx, dy, t: 0 };
     },
+    // porta: íris que fecha na heroína, troca a tela e abre de novo nela (por tempo, igual em 60 ou 120 Hz)
     fadeTo(id, x, y, dir) {
       this.busy = true;
-      this.fade = { t: 0, id, x, y, dir };
+      const f = this.fade = { t: 0, k: 0, id, x, y, dir, start: performance.now(), loaded: false };
+      const DUR = 440;
       const step = () => {
-        this.fade.t += 1;
-        if (this.fade.t === 12) { this.load(id, x, y, dir); }
-        if (this.fade.t >= 24) { this.fade = null; this.busy = (this.scripts || 0) > 0; return; }
+        if (this.fade !== f) return;
+        f.k = Math.min(1, (performance.now() - f.start) / DUR); f.t = Math.round(f.k * 24);
+        if (f.k >= 0.5 && !f.loaded) { f.loaded = true; this.load(id, x, y, dir); }
+        if (f.k >= 1) { this.fade = null; this.busy = (this.scripts || 0) > 0; return; }
         requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
     },
+    drawIris(ctx) {
+      const k = this.fade.k, pl = this.player;
+      const cx = Math.round(pl.px + 8), cy = Math.round(pl.py + OY + 4), R = 420;
+      const r = k < 0.42 ? R * Math.pow(1 - k / 0.42, 1.6) : k > 0.58 ? R * Math.pow((k - 0.58) / 0.42, 1.6) : 0;
+      ctx.fillStyle = '#141018'; ctx.beginPath(); ctx.rect(0, 0, W, H);
+      if (r > 0.5) ctx.arc(cx, cy, r, 0, Math.PI * 2, true);
+      ctx.fill();
+      if (r > 0.5 && r < 60) { ctx.strokeStyle = 'rgba(255,230,140,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, r + 1, 0, Math.PI * 2); ctx.stroke(); }
+    },
     // ---- Ambiente ----
     updateAmbient() {
       const B = Tiles.BIOMES[this.scr.biome]; if (!B || !B.amb) return;
-      if (this.ambient.length < 26 && Math.random() < 0.2) {
+      const heavy = (B.amb === 'snow' && this.scr.biome === 'picos') || (B.amb === 'ember' && /vulcao/.test(this.scr.biome));
+      if (this.ambient.length < (heavy ? 60 : 26) && Math.random() < (heavy ? 0.5 : 0.2)) {
         const a = { x: Math.random() * W, y: Math.random() * H, t: 0, life: 240 + Math.random() * 200, kind: B.amb, ph: Math.random() * 6 };
         if (a.kind === 'snow') a.y = -4; if (a.kind === 'petal') a.x = -4;
         this.ambient.push(a);
       }
       for (let i = this.ambient.length - 1; i >= 0; i--) {
         const a = this.ambient[i]; a.t++;
-        if (a.kind === 'snow') { a.y += 0.4; a.x += Math.sin(a.t / 30 + a.ph) * 0.3; }
+        if (a.kind === 'snow') { a.y += a.ph > 4.5 ? 0.7 : 0.4; a.x += Math.sin(a.t / 30 + a.ph) * 0.3 - (heavy ? 0.15 : 0); }
         else if (a.kind === 'petal') { a.x += 0.5; a.y += Math.sin(a.t / 20 + a.ph) * 0.4 + 0.1; }
         else if (a.kind === 'sand') { a.x += 1.2; a.y += Math.sin(a.t / 10) * 0.2; }
         else if (a.kind === 'ember') { a.y -= 0.5; a.x += Math.sin(a.t / 15 + a.ph) * 0.3; if (a.t === 1) a.y = H + 2; }
@@ -581,7 +777,7 @@
         ctx.globalAlpha = Math.max(0, alpha);
         const x = Math.round(a.x), y = Math.round(a.y);
         switch (a.kind) {
-          case 'snow': ctx.fillStyle = '#fff'; ctx.fillRect(x, y, a.ph > 3 ? 2 : 1, a.ph > 3 ? 2 : 1); break;
+          case 'snow': ctx.fillStyle = '#fff'; if (a.ph > 5.2) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); } else ctx.fillRect(x, y, a.ph > 3 ? 2 : 1, a.ph > 3 ? 2 : 1); break;
           case 'petal': ctx.fillStyle = a.ph > 3 ? '#ffb0c8' : '#fff4a0'; ctx.fillRect(x, y, 2, 1); ctx.fillRect(x + (Math.sin(a.t / 10) > 0 ? 1 : 0), y + 1, 1, 1); break;
           case 'firefly': { const on = Math.sin(a.t / 15 + a.ph) > 0; ctx.fillStyle = '#e6f27a'; ctx.fillRect(x, y, 1, 1); if (on) { ctx.globalAlpha *= 0.5; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); } break; }
           case 'sand': ctx.fillStyle = '#ffe8b0'; ctx.fillRect(x, y, 2, 1); break;
@@ -591,6 +787,125 @@
         }
       }
       ctx.globalAlpha = 1;
+    },
+    // ---- Cenário vivo: borboletas, fumaça, folhas, nuvens, clima e luz ----
+    // Tudo em pools pré-alocados (nada é criado por quadro); limites fixos por tipo.
+    setupFx() {
+      const scr = this.scr, b = this.baked, sd = strHash(scr.id), biome = scr.biome;
+      if (!this.grassSeen) {
+        this.grassSeen = new Uint8Array(N);
+        const mk = (n, f) => { const a = []; for (let i = 0; i < n; i++) a.push(f()); return a; };
+        this.flies = mk(5, () => ({ on: false, x: 0, y: 0, hx: 0, hy: 0, ph: 0, t: 0, flee: false, vx: 0, vy: 0, ft: 0, wait: 0, col: 0 }));
+        this.smoke = mk(18, () => ({ on: false, x: 0, y: 0, t: 0, life: 1 }));
+        this.leaves = mk(8, () => ({ on: false, x: 0, y: 0, gy: 0, t: 0, ph: 0, land: 0, c: 0 }));
+        this.clouds = mk(2, () => ({ x: 0, y: 0, s: 1 }));
+        this.rain = mk(40, () => ({ x: 0, y: 0, ty: 0, s: 3 }));
+        this.splash = mk(12, () => ({ on: false, x: 0, y: 0, t: 0 }));
+      }
+      this.grassSeen.fill(0); this.crysDropped = false;
+      const indoor = /^(casa|caverna|grutas|masmorra)/.test(biome);
+      const outdoor = !indoor && !scr.dark;
+      this.flowerTiles = [];
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (this.map[y][x] === 'f') this.flowerTiles.push(y * COLS + x);
+      const flyB = { vale: 1, floresta: 1, costa: 1, ceu: 1, pantano: 1 }[biome];
+      const nFly = outdoor && flyB ? Math.min(5, (this.flowerTiles.length ? 1 + (this.flowerTiles.length / 3 | 0) : (biome === 'vale' || biome === 'floresta' ? 2 : 0))) : 0;
+      this.flies.forEach((f, i) => { f.on = i < nFly; f.col = i % 4; f.ph = Math.random() * 6; f.wait = 0; f.flee = false; if (f.on) this.rehomeFly(f); });
+      this.smoke.forEach(p => { p.on = false; }); this.leaves.forEach(p => { p.on = false; }); this.splash.forEach(p => { p.on = false; });
+      this.chimneys = b.chimneys || [];
+      this.leafTrees = outdoor || biome === 'casa' ? (b.trees || []) : [];
+      this.nClouds = outdoor && { vale: 1, costa: 1, deserto: 1, picos: 1, ceu: 1, floresta: 1 }[biome] ? 2 : 0;
+      this.clouds.forEach((c, i) => { c.x = Math.random() * W - 60 + i * 180; c.y = 20 + Math.random() * (H - 80); c.s = 0.1 + Math.random() * 0.08; });
+      this.weather = scr.dark ? null : biome === 'pantano' && sd % 5 < 3 ? 'rain' : biome === 'deserto' ? 'heat' : null;
+      this.rain.forEach(r => { r.x = Math.random() * (W + 60); r.y = Math.random() * H; r.ty = 20 + Math.random() * (H - 20); r.s = 3 + Math.random() * 1.5; });
+      this.mood = moodFor(scr, sd);
+    },
+    rehomeFly(f) {
+      let tx, ty;
+      if (this.flowerTiles.length) { const i = this.flowerTiles[(Math.random() * this.flowerTiles.length) | 0]; tx = i % COLS; ty = (i / COLS) | 0; }
+      else { tx = 2 + ((Math.random() * (COLS - 4)) | 0); ty = 2 + ((Math.random() * (ROWS - 4)) | 0); }
+      f.hx = tx * TS + 8; f.hy = ty * TS + 2; f.x = f.hx; f.y = f.hy; f.t = 0; f.flee = false;
+    },
+    updateFx() {
+      if (!this.flies || !this.player) return;
+      const pl = this.player, cx = pl.px + 8, cy = pl.py + 6, fr = Engine.frame;
+      for (const f of this.flies) {
+        if (!f.on) continue;
+        if (f.wait > 0) { if (--f.wait === 0) this.rehomeFly(f); continue; }
+        f.t++;
+        if (!f.flee) {
+          f.x = f.hx + Math.sin(f.t * 0.021 + f.ph) * 12 + Math.sin(f.t * 0.053) * 4; f.y = f.hy + Math.sin(f.t * 0.034 + f.ph * 2) * 7;
+          const dx = f.x - cx, dy = f.y - cy;
+          if (dx * dx + dy * dy < 28 * 28 && f.t > 30) { f.flee = true; f.ft = 0; f.vx = (dx >= 0 ? 1 : -1) * (0.9 + Math.random() * 0.6); f.vy = -0.7 - Math.random() * 0.5; }
+        } else { f.x += f.vx; f.y += f.vy + Math.sin(f.ft * 0.4) * 0.6; f.vy -= 0.01; if (++f.ft > 90) f.wait = 240 + ((Math.random() * 300) | 0); }
+      }
+      if (this.chimneys.length && fr % 26 === 0) for (const c of this.chimneys) {
+        const p = this.smoke.find(q => !q.on); if (!p) break;
+        p.on = true; p.x = c.x + (Math.random() - 0.5) * 2; p.y = c.y; p.t = 0; p.life = 100 + Math.random() * 40;
+      }
+      for (const p of this.smoke) if (p.on) { p.t++; p.y -= 0.22; p.x += 0.1 + Math.sin(p.t * 0.05) * 0.12; if (p.t > p.life) p.on = false; }
+      if (this.leafTrees.length && Math.random() < 0.014) {
+        const l = this.leaves.find(q => !q.on);
+        if (l) { const t = this.leafTrees[(Math.random() * this.leafTrees.length) | 0]; l.on = true; l.x = t.x + (Math.random() - 0.5) * 18; l.y = t.y + (Math.random() - 0.5) * 8; l.gy = t.y + 22 + Math.random() * 10; l.t = 0; l.ph = Math.random() * 6; l.land = 0; l.c = Math.random() < 0.2 ? 2 : Math.random() < 0.5 ? 1 : 0; }
+      }
+      for (const l of this.leaves) if (l.on) { l.t++; if (!l.land) { l.y += 0.32; l.x += Math.sin(l.t * 0.06 + l.ph) * 0.45; if (l.y >= l.gy) l.land = 1; } else if (++l.land > 90) l.on = false; }
+      for (let i = 0; i < this.nClouds; i++) { const c = this.clouds[i]; c.x += c.s; if (c.x > W + 20) { c.x = -140; c.y = 20 + Math.random() * (H - 80); } }
+      if (this.weather === 'rain') for (const r of this.rain) {
+        r.y += r.s; r.x -= r.s * 0.25;
+        if (r.y >= r.ty) { const sp = this.splash.find(q => !q.on); if (sp) { sp.on = true; sp.x = r.x; sp.y = r.y; sp.t = 0; } r.y = -6 - Math.random() * 20; r.x = Math.random() * (W + 60); r.ty = 24 + Math.random() * (H - 24); }
+      }
+      for (const sp of this.splash) if (sp.on && ++sp.t > 8) sp.on = false;
+    },
+    // camada de chão/meio: brilhos, borboletas
+    drawFxWorld(ctx, ox, Y) {
+      const t = Engine.t, gl = this.baked.glints;
+      if (gl) for (const g of gl) { const v = Math.sin(t * 2.5 + g.ph); if (v < 0.55) continue; ctx.fillStyle = g.c; ctx.fillRect(g.x + ox, g.y + Y, 1, 1); if (v > 0.93) { ctx.globalAlpha = 0.6; ctx.fillRect(g.x + ox - 1, g.y + Y, 3, 1); ctx.fillRect(g.x + ox, g.y + Y - 1, 1, 3); ctx.globalAlpha = 1; } }
+      const COLS4 = FLY_COLORS;
+      for (const f of this.flies) {
+        if (!f.on || f.wait > 0) continue;
+        const x = Math.round(f.x) + ox, y = Math.round(f.y) + Y, up = ((Engine.frame >> 2) + (f.ph * 3 | 0)) % 2;
+        ctx.globalAlpha = f.t < 30 ? f.t / 30 : 1;
+        const c = COLS4[f.col];
+        ctx.fillStyle = 'rgba(30,20,60,0.18)'; ctx.fillRect(x - 1, y + 14, 3, 1);
+        ctx.fillStyle = c[0]; if (up) { ctx.fillRect(x - 2, y - 2, 2, 2); ctx.fillRect(x + 1, y - 2, 2, 2); } else { ctx.fillRect(x - 2, y, 2, 1); ctx.fillRect(x + 1, y, 2, 1); }
+        ctx.fillStyle = c[1]; if (up) { ctx.fillRect(x - 2, y - 2, 1, 1); ctx.fillRect(x + 2, y - 2, 1, 1); }
+        ctx.fillStyle = '#241a30'; ctx.fillRect(x, y - 1, 1, 2);
+      }
+      ctx.globalAlpha = 1;
+    },
+    // por cima das copas: fumaça, folhas caindo e sombras de nuvem
+    drawFxTop(ctx, ox, Y) {
+      ctx.fillStyle = '#ece8f4';
+      for (const p of this.smoke) {
+        if (!p.on) continue;
+        const k = p.t / p.life, r = 1 + Math.round(p.t / 28), x = Math.round(p.x) + ox, y = Math.round(p.y) + Y;
+        ctx.globalAlpha = 0.75 * (1 - k) * Math.min(1, p.t / 10);
+        ctx.fillRect(x - r, y - r + 1, r * 2 + 1, r * 2 - 1); ctx.fillRect(x - r + 1, y - r, r * 2 - 1, r * 2 + 1);
+      }
+      ctx.globalAlpha = 1;
+      const B = this.baked.B;
+      for (const l of this.leaves) {
+        if (!l.on) continue;
+        const x = Math.round(l.x) + ox, y = Math.round(l.y) + Y;
+        ctx.globalAlpha = l.land > 60 ? (90 - l.land) / 30 : 1;
+        ctx.fillStyle = l.c === 2 ? '#e8a040' : B.g[l.c ? 3 : 2];
+        if (!l.land && ((l.t >> 3) + (l.ph | 0)) % 2) ctx.fillRect(x, y, 1, 2); else { ctx.fillRect(x, y, 2, 1); ctx.fillStyle = B.g[0]; ctx.fillRect(x + 1, y + 1, 1, 1); }
+      }
+      ctx.globalAlpha = 1;
+      if (this.nClouds) { const cs = cloudShadow(); ctx.globalAlpha = 0.1; for (let i = 0; i < this.nClouds; i++) { const c = this.clouds[i]; ctx.drawImage(cs, Math.round(c.x) + ox, Math.round(c.y) + Y); } ctx.globalAlpha = 1; }
+    },
+    // tela inteira: chuva fina e luz do momento (amanhecer, crepúsculo...)
+    drawWeather(ctx) {
+      if (this.weather === 'rain') {
+        ctx.fillStyle = 'rgba(210,230,255,0.5)';
+        for (const r of this.rain) { const x = Math.round(r.x), y = Math.round(r.y); ctx.fillRect(x, y, 1, 3); ctx.fillRect(x - 1, y + 3, 1, 2); }
+        ctx.fillStyle = 'rgba(230,240,255,0.7)';
+        for (const sp of this.splash) if (sp.on) { const x = Math.round(sp.x), y = Math.round(sp.y), d = 1 + (sp.t >> 2); ctx.fillRect(x - d, y, 1, 1); ctx.fillRect(x + d, y, 1, 1); if (sp.t < 3) ctx.fillRect(x, y - 1, 1, 1); }
+      }
+      const m = this.mood;
+      if (m && !this.scr.dark) {
+        const k = 0.5 + 0.5 * Math.sin(Engine.t * Math.PI * 2 / m.per + m.ph);
+        ctx.globalAlpha = m.a0 + (m.a1 - m.a0) * k; ctx.drawImage(moodCanvas(m), 0, OY); ctx.globalAlpha = 1;
+      }
     },
     // ---- Desenho ----
     render(ctx) {
@@ -604,13 +919,14 @@
       } else this.drawScreen(ctx, this.baked, this.scr, this.ents, 0, 0, true);
       this.drawAmbient(ctx);
       Gfx.Particles.draw(ctx);
+      this.drawWeather(ctx);
       this.drawHUD(ctx);
       if (this.banner) {
         const b = this.banner, a = b.t < 15 ? b.t / 15 : b.t > 120 ? (150 - b.t) / 30 : 1;
         ctx.globalAlpha = a; const w = Font.width(b.text) + 24;
         Gfx.panel(ctx, (W - w) / 2, 22, w, 20, '#f0c040', '#fff2c8'); Font.drawCentered(ctx, b.text, W / 2, 26, UI.TEXT, UI.TEXT_SH); ctx.globalAlpha = 1;
       }
-      if (this.fade) { const k = this.fade.t < 12 ? this.fade.t / 12 : (24 - this.fade.t) / 12; ctx.fillStyle = `rgba(20,16,24,${k})`; ctx.fillRect(0, 0, W, H); }
+      if (this.fade) this.drawIris(ctx);
       if (this.spiral) this.drawSpiral(ctx, this.spiral.t);
       if (Engine.top() === this) UI.drawTouch(ctx);
       UI.drawToasts(ctx);
@@ -619,19 +935,26 @@
       ox = Math.round(ox); oy = Math.round(oy);
       const Y = OY + oy;
       ctx.drawImage(baked.base, ox, Y);
+      const isCurFx = ents === this.ents && !this.transition;
+      if (isCurFx && this.weather === 'heat') { // calor ondulando: faixas de 4 px deslocadas numa onda que sobe
+        const t = Engine.t;
+        for (let yy = 0; yy < ROWS * TS; yy += 4) { const a = Math.sin(yy * 0.025 + t * 0.9); if (a < 0.35) continue; const off = Math.round(Math.sin(yy * 0.35 + t * 5) * (a > 0.75 ? 1.4 : 0.8)); if (off) ctx.drawImage(baked.base, 0, yy, COLS * TS, 4, ox + off, Y + yy, COLS * TS, 4); }
+      }
       Tiles.drawLive(ctx, baked, scr, Engine.t, ox, Y);
       // objetos de chão
       const isCur = ents === this.ents;
       const list = ents.filter(e => !e.dead).slice();
       if (isCur) list.push({ kind: 'player', py: this.player.py, px: this.player.px });
       if (isCur && Game.p.flags.pipoca) { const pp = this.pipocaPos(); const same = Math.abs(pp.px - this.player.px) < 10 && Math.abs(pp.py - this.player.py) < 10; list.push({ kind: 'pipoca', py: pp.py - 0.5, px: pp.px + (same ? -11 : 0) }); }
-      list.sort((a, b) => (a.kind === 'plate' || a.kind === 'sunflower' ? -1000 : a.py) - (b.kind === 'plate' || b.kind === 'sunflower' ? -1000 : b.py));
+      list.sort((a, b) => (a.kind === 'plate' || a.kind === 'sunflower' || a.kind === 'hidden' ? -1000 : a.py) - (b.kind === 'plate' || b.kind === 'sunflower' || b.kind === 'hidden' ? -1000 : b.py));
       for (const e of list) this.drawEnt(ctx, e, ox, Y);
       // grama alta sobre os pés de quem está nela
       const inGrass = list.filter(e => (e.kind === 'player' || e.kind === 'enemy' || e.kind === 'pipoca') && scr.map[Math.round(e.py / TS)] && scr.map[Math.round(e.py / TS)][Math.round(e.px / TS)] === '"');
       if (inGrass.length) for (const e of inGrass) { const tx = Math.round(e.px / TS), ty = Math.round(e.py / TS); ctx.save(); ctx.beginPath(); ctx.rect(tx * TS + ox, ty * TS + Y + 9, TS, 7); ctx.clip(); Tiles.drawLive(ctx, { live: [{ k: 'grass', tx, ty }], base: baked.base, B: baked.B }, scr, Engine.t, ox, Y); ctx.restore(); }
+      if (isCur && this.flies) this.drawFxWorld(ctx, ox, Y);
       if (isCur) this.drawBeams(ctx, ox, Y);
       ctx.drawImage(baked.over, ox, Y - 40);
+      if (isCur && this.flies) this.drawFxTop(ctx, ox, Y);
       if (scr.dark && isCur) this.drawDark(ctx, ox, Y);
     },
     // Luzaria perde as cores: quanto menos Pedras do Sol, mais desbotado o mundo
@@ -672,8 +995,12 @@
           const jy = pl.jump > 0 ? -Math.round(Math.sin(Math.min(1, pl.jump / 16) * Math.PI) * 10) : 0;
           if (pl.inv > 0 && Math.floor(pl.inv / 4) % 2 === 0) { shadow(); break; }
           shadow();
-          const idleBob = !pl.moving && Math.floor(Engine.t * 1.5) % 2 === 0 ? 0 : 0;
-          ctx.drawImage(spr, x, y - 10 + jy + idleBob);
+          const idle = !pl.moving && !pl.jump && pl.swing <= 0 ? (pl.idleT || 0) : 0;
+          if (idle > 40 && (dir === 'down' || dir === 'side') && (idle + 30) % 200 < 7) { spr = blinkOf(Game.heroSprite(dir, 0), dir); if (pl.dir === 'left') spr = flipC(spr); }
+          if (idle > 20 && ((idle / 48) | 0) % 2 === 1) { // respirar: só o tronco desce 1 px
+            ctx.drawImage(spr, 0, 18, 16, 6, x, y + 8 + jy, 16, 6);
+            ctx.drawImage(spr, 0, 0, 16, 18, x, y - 9 + jy, 16, 18);
+          } else ctx.drawImage(spr, x, y - 10 + jy);
           if (Game.stats().aura && Engine.frame % 20 < 10) { ctx.fillStyle = '#fff6a0'; ctx.fillRect(x + ((Engine.frame * 7) % 16), y - 8 + ((Engine.frame * 3) % 20), 1, 1); }
           if (pl.swing > 0) this.drawSwing(ctx, x, y - 10, pl.dir, pl.swing);
           break;
@@ -721,7 +1048,25 @@
         case 'lockdoor': drawLockDoor(ctx, x, y, e.big); break;
         case 'torch': drawTorch(ctx, x, y, e.lit, Engine.t); break;
         case 'sunflower': drawSunflower(ctx, x, y, e.pressed, e.petal); break;
-        case 'deco': drawDeco(ctx, x, y, e.type, Engine.t); break;
+        case 'deco': { const sx = e.shake > 0 ? (e.shake--, Math.round(Math.sin(e.shake * 1.6) * 1.5)) : 0; drawDeco(ctx, x + sx, y, e.type, Engine.t); break; }
+        case 'bush': case 'pot': {
+          const sx = e.shake > 0 ? (e.shake--, Math.round(Math.sin(e.shake * 1.4) * (e.kind === 'bush' ? 1.6 : 1))) : 0;
+          ctx.drawImage(Tiles.objSprite(e.kind, this.baked.B, this.scr.biome), x + sx, y);
+          break;
+        }
+        case 'drop': {
+          const ic = UI.icon(e.item === 'moedas' ? 'moeda' : e.item), z = Math.round(e.z);
+          const sw = z < -4 ? 8 : 10; ctx.fillStyle = 'rgba(30,20,60,0.28)'; ctx.fillRect(x + 8 - sw / 2, y + 12, sw, 2);
+          ctx.drawImage(ic, x + 8 - (ic.width >> 1), y + 12 - ic.height + z);
+          if (!z && Engine.frame % 40 < 5) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 11, y + 1, 1, 1); }
+          break;
+        }
+        case 'hidden': { // brilho no chão: um pontinho sempre, uma estrela que pisca de vez em quando
+          const k = (Engine.t * 0.8 + e.ph) % 1.6, cx = x + 8, cy = y + 9;
+          ctx.fillStyle = '#fff6c0'; ctx.fillRect(cx, cy, 1, 1);
+          if (k < 0.5) { const r = k < 0.12 || k > 0.38 ? 1 : 2; ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - r, cy, r * 2 + 1, 1); ctx.fillRect(cx, cy - r, 1, r * 2 + 1); if (r > 1) { ctx.fillStyle = '#ffd84a'; ctx.fillRect(cx - 1, cy - 1, 1, 1); ctx.fillRect(cx + 1, cy + 1, 1, 1); } }
+          break;
+        }
         case 'mirror': drawMirror(ctx, x, y, e.orient); break;
         case 'emitter': drawEmitter(ctx, x, y, e.dir, Engine.t); break;
         case 'crystal': drawCrystal(ctx, x, y, e.lit, Engine.t); break;
@@ -762,6 +1107,63 @@
       ctx.drawImage(UI.icon('menu'), W - 20, 1);
     },
   };
+
+  // ---------- Cenário vivo: dados e caches ----------
+  const FLY_COLORS = [['#ffd84a', '#ffffff'], ['#ff8ac8', '#ffe0f0'], ['#8ae8ff', '#ffffff'], ['#ffffff', '#ffd84a']];
+  // luz por região: gradiente suave do topo para baixo, com alfa baixo que oscila devagar (per em segundos)
+  const MOODS = {
+    dawn: { top: '#ffb070', bot: '#ff90b0', a0: 0.02, a1: 0.14, per: 180 },
+    dusk: { top: '#ffa040', bot: '#e0508a', a0: 0.09, a1: 0.14, per: 90 },
+    forest: { top: '#d0ff90', bot: '#1a5a3a', a0: 0.04, a1: 0.09, per: 60 },
+    swamp: { top: '#5a7aa0', bot: '#1a3040', a0: 0.08, a1: 0.13, per: 70 },
+    heat: { top: '#fff0b0', bot: '#ffa050', a0: 0.04, a1: 0.1, per: 50 },
+    lava: { top: '#3a0a20', bot: '#ff5a20', a0: 0.05, a1: 0.11, per: 5 },
+    cold: { top: '#ffffff', bot: '#7a90e0', a0: 0.05, a1: 0.09, per: 60 },
+    sky: { top: '#ffc0e8', bot: '#90b8ff', a0: 0.04, a1: 0.1, per: 80 },
+  };
+  function moodFor(scr, sd) {
+    const b = scr.biome, d = n => sd % n === 0;
+    let k = null;
+    if (b === 'vale') k = d(5) ? 'dusk' : 'dawn';
+    else if (b === 'floresta') k = 'forest';
+    else if (b === 'pantano') k = 'swamp';
+    else if (b === 'costa') k = d(3) ? 'dusk' : null;
+    else if (b === 'deserto') k = d(4) ? 'dusk' : 'heat';
+    else if (b === 'vulcao' || b === 'masmorra_vulcao') k = 'lava';
+    else if (b === 'picos') k = d(5) ? 'dusk' : 'cold';
+    else if (b === 'ceu' || b === 'castelo_nuvem' || b === 'torre_aurora') k = d(4) ? 'dusk' : 'sky';
+    if (!k) return null;
+    return Object.assign({ key: k, ph: (sd % 628) / 100 }, MOODS[k]);
+  }
+  const moodCache = {};
+  function moodCanvas(m) {
+    if (moodCache[m.key]) return moodCache[m.key];
+    const c = Gfx.makeCanvas(W, ROWS * TS), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, W * 0.25, ROWS * TS);
+    g.addColorStop(0, m.top); g.addColorStop(1, m.bot); x.fillStyle = g; x.fillRect(0, 0, W, ROWS * TS);
+    return (moodCache[m.key] = c);
+  }
+  let cloudCanvas = null;
+  function cloudShadow() {
+    if (cloudCanvas) return cloudCanvas;
+    const c = Gfx.makeCanvas(132, 60), x = c.getContext('2d'); x.fillStyle = '#141030';
+    for (const [cx, cy, rx, ry] of [[66, 32, 48, 18], [40, 28, 26, 16], [92, 26, 28, 17], [66, 18, 24, 14], [20, 36, 16, 10], [114, 36, 15, 10]]) { x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x.fill(); }
+    return (cloudCanvas = c);
+  }
+  // heroína parada: piscar (olhos fechados) — derivado do sprite e guardado em cache
+  const blinkCache = new WeakMap();
+  function blinkOf(spr, dir) {
+    let b = blinkCache.get(spr); if (b) return b;
+    b = Gfx.makeCanvas(16, 24); const x = b.getContext('2d'); x.drawImage(spr, 0, 0);
+    const img = x.getImageData(0, 0, 16, 24), d = img.data, at = (i, j) => (j * 16 + i) * 4;
+    const eyes = dir === 'down' ? [5, 6, 9, 10] : [9, 10], sk = dir === 'down' ? at(5, 9) : at(6, 8);
+    const ec = at(dir === 'down' ? 6 : 10, 8), EC = [d[ec], d[ec + 1], d[ec + 2]];
+    for (const i of eyes) for (const j of [7, 8]) {
+      const o = at(i, j); const isEye = (d[o] === EC[0] && d[o + 1] === EC[1] && d[o + 2] === EC[2]) || (d[o] === 255 && d[o + 1] === 255 && d[o + 2] === 255);
+      if (!isEye) continue;
+      if (j === 7) { d[o] = d[sk]; d[o + 1] = d[sk + 1]; d[o + 2] = d[sk + 2]; } else { d[o] = 0x24; d[o + 1] = 0x1a; d[o + 2] = 0x30; }
+    }
+    x.putImageData(img, 0, 0); blinkCache.set(spr, b); return b;
+  }
 
   const flipCache = new WeakMap();
   function flipC(c) { let f = flipCache.get(c); if (!f) { f = Gfx.flipCanvas(c); flipCache.set(c, f); } return f; }
