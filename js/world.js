@@ -99,6 +99,9 @@
       P.visited = P.visited || {}; P.visited[scr.region] = true;
       this.player = { x, y, px: x * TS, py: y * TS, dir: P.dir, moving: false, frame: 0, anim: 0, jump: 0, swing: 0, inv: 0, slide: null };
       this.trail = []; for (let i = 0; i < 4; i++) this.trail.push({ x, y, dir: P.dir });
+      // espinhos já cortados continuam cortados
+      let cut = false; for (const k in P.flags) if (k.startsWith('cut:' + id + ':')) { const [cx, cy] = k.split(':').pop().split(',').map(Number); if (this.map[cy] && this.map[cy][cx] === 'x') { this.map[cy][cx] = '.'; cut = true; } }
+      if (cut) { const b = Tiles.bake(Object.assign({}, scr, { map: this.map.map(r => r.join('')) })); desat(b.base, colorLoss()); desat(b.over, colorLoss()); this.baked = b; }
       this.buildEntities();
       Audio.play(scr.music);
       if (scr.respawn !== false && scr.safe) P.respawn = { screen: id, x, y };
@@ -359,7 +362,7 @@
       if (P.flags[flag] && !scr.puzzleRepeat) return;
       const r = scr.puzzle(API, this);
       if (r === true) { P.flags[flag] = true; Audio.sfx('puzzle'); if (scr.onSolve) this.run(scr.onSolve); }
-      else if (r === 'reset') { this.ents.forEach(e => { if (e.kind === 'sunflower') e.pressed = false; }); this.pressOrder = []; Audio.sfx('miss'); }
+      else if (r === 'reset') { this.ents.forEach(e => { if (e.kind === 'sunflower') e.pressed = false; }); this.pressOrder = []; Audio.sfx('miss'); if (P.flags.pipoca && !this.busy) this.run(async G => { await G.pipoca('Ops, ordem errada! Vamos começar de novo.'); }); }
     },
     interact() {
       const pl = this.player, P = Game.p;
@@ -402,7 +405,7 @@
         return;
       }
       if (ch === 'x') {
-        if (P.abilities.cortar) { this.swing(); this.map[fy][fx] = '.'; Audio.sfx('leaf'); Gfx.Particles.burst(fx * TS + 8, fy * TS + OY + 8, 16, { colors: ['#9a4aaa', '#c87ad0', '#6a2a7a'], speed: 1.6, g: 0.08, life: 30 }); this.redrawTile(fx, fy); }
+        if (P.abilities.cortar) { this.swing(); this.map[fy][fx] = '.'; P.flags['cut:' + this.scr.id + ':' + fx + ',' + fy] = true; Audio.sfx('leaf'); Gfx.Particles.burst(fx * TS + 8, fy * TS + OY + 8, 16, { colors: ['#9a4aaa', '#c87ad0', '#6a2a7a'], speed: 1.6, g: 0.08, life: 30 }); this.redrawTile(fx, fy); }
         else { this.swing(); if (P.flags.pipoca && !this.hintShown['cut' + this.scr.id]) { this.hintShown['cut' + this.scr.id] = true; this.run(async G => { await G.pipoca('Espinhos roxos! A espada de madeira não corta isso.'); }); } }
         return;
       }

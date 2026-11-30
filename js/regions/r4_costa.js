@@ -112,7 +112,7 @@
         ',,,,,,,,,,,,,,,,,,,,,,,,',
         '::::::::::::::::::::::::',
         'T:::::o:::::::::::o::::T',
-        '~~:::::::::::::::::::~~~',
+        '~~:::::::::::::::$:::~~~',
         '~~~~~::::::::~~~~:::~~~~',
         '~~~~~~~~~~~~~~~~~~~~~~~~',
         '~~~~~~~~~~~~~~~~~~~~~~~~',
@@ -165,7 +165,7 @@
           if (!G.flag('capita_ok')) {
             await S('Ahoy, marujo pequenino! O mar te trouxe por destino!');
             await S('No farol mora um rei de pinça, bravo e cheio de birra!');
-            await S('Na Ponta da Maré, puxe o sino. O mar abre um caminho fino!');
+            await S('Puxe o sino na Ponta da Maré. O mar abre um caminho!');
             G.set('capita_ok');
             await G.pipoca('Ela fala tudo rimando! Que legal... e que difícil!');
             return;
@@ -202,7 +202,7 @@
           await G.say('Gaivota Amiga', 'Quá! Lembra de mim? A da rede!', gaiv);
           await G.say('Gaivota Amiga', 'Eu devolvi o chapéu da Vó. Isso é pra você.', gaiv);
           await G.give('pena');
-          await G.say('Gaivota Amiga', 'Segredo: na Enseada, o mar esconde um cristal.', gaiv);
+          await G.say('Gaivota Amiga', 'Segredo: perto do farol, o mar esconde um cristal.', gaiv);
           G.set('gaivota_presente'); G.removeNpc('gaivota_amiga');
         } },
         { id: 'menina_porto', name: 'Marina', look: { skin: 3, hairColor: 0, cloth: 6, hair: 'trancas' }, x: 6, y: 5, wander: true, talk: async G => {
@@ -309,7 +309,7 @@
         ',,,,,,,,,,,,,,,,,,,,,,,,',
         '::::::::::::::::::::::::',
         'T::::::::::o:::::"""":.T',
-        'T..::::::::::::::""""..T',
+        'T..::::::::::::::"""".$T',
         'T.::::::f:::::::::::o..T',
         'T.:::::::::::::$:::::..T',
         'TTTT::TTTTTTTTTTTTTTTTTT',
@@ -388,6 +388,7 @@
 
     // ---------------- Cabo Leste (saída) ----------------
     'costa:3,0': {
+      triggers: ([{ x: 23, y: 4, w: 1, h: 5, if: P => !P.flags.pedra4, run: async G => { await G.say('Siri Guarda', 'Primeiro liberte o Rei Pinça, tá bom?', { look: { skin: 2, hairColor: 1, cloth: 3, hair: 'curtinho' } }); await G.walkHero('l'); } }]),
       name: 'Cabo Leste', seed: 101,
       map: [
         'TTTTTTTTTTTTTTTTTTTTTTTT',
@@ -399,7 +400,7 @@
         ',,,,,,,,,,,,,,,,,,,,,,,,',
         '::::::::::::::::::::::::',
         'T:::o::::::"""::::::o::T',
-        '~:::::::::::::::::::::~~',
+        '~::::::::::::::::::::$~~',
         '~~~:::::::::$::::::~~~~~',
         '~~~~~~~~~~~~~~~~~~~~~~~~',
         '~~~~~~~~~~~~~~~~~~~~~~~~',
@@ -554,7 +555,7 @@
       ],
       at: { '20,6': { big: true, loot: G => { G.set('chave_grande_farol'); return 'chave_grande'; } } },
       npcs: [{ id: 'tubarao', name: 'Tubarão Bolha', sprite: 'tubarao_bolha', x: 17, y: 6, if: P => !P.flags.tubarao_livre }],
-      triggers: [{ x: 11, y: 3, w: 2, h: 7, if: P => !P.flags.tubarao_livre, run: async G => {
+      triggers: [{ x: 11, y: 1, w: 2, h: 11, if: P => !P.flags.tubarao_livre, run: async G => {
         await G.say('Tubarão Bolha', 'Blub blub! Essa chave é minha! Blub!', { sprite: 'tubarao_bolha' });
         await G.pipoca('As águas-vivas fazem a bolha dele! Acerte elas primeiro!');
         const r = await G.battle([{ type: 'agua_viva', lvl: 19 }, { type: 'tubarao_bolha' }, { type: 'agua_viva', lvl: 19 }], { music: 'boss' });

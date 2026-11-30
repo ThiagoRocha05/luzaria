@@ -281,7 +281,7 @@
       ],
       at: {
         '6,7': { blockOnly: true }, '15,7': { blockOnly: true },
-        '15,4': { text: 'Pedras nas placas abrem a toca. Errou? Saia e volte.' },
+        '15,4': { text: 'Pedras nas placas abrem a toca. Errou? Segure B.' },
         '19,1': { loot: 'pena' }, '21,1': { item: 'livro' },
       },
       enemies: [{ type: 'corujinha', x: 7, y: 9, lvl: 8 }, { type: 'sapo_bolha', x: 18, y: 9, lvl: 8 }],
@@ -454,7 +454,7 @@
       ],
       at: {
         '11,5': { blockOnly: true }, '11,6': { blockOnly: true }, '11,7': { blockOnly: true },
-        '8,11': { text: 'Três pedras, três placas. Errou? Saia e volte.' },
+        '8,11': { text: 'Três pedras, três placas. Errou? Segure B.' },
         '21,6': { loot: 'chave' },
       },
       enemies: [{ type: 'corujinha', x: 3, y: 9, lvl: 10 }, { type: 'lobo_folha', x: 14, y: 10, lvl: 10 }],

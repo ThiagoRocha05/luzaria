@@ -260,9 +260,7 @@
           if (!P.flags.sabia_quest) {
             G.set('sabia_quest');
             await G.say(sabia.name, 'Hmmm... uma visita. Devagarinho se acende o mundo.', sabia);
-            await G.say(sabia.name, 'Eu sou a Sábia. Tenho trezentos anos e meio.', sabia);
-            await G.say(sabia.name, 'A névoa levou as 3 lanternas da nossa praça.', sabia);
-            await G.say(sabia.name, 'Sem elas, os vagalumes se perderam no escuro.', sabia);
+            await G.say(sabia.name, 'A névoa levou as 3 lanternas. Os vagalumes se perderam.', sabia);
             await G.say(sabia.name, 'Uma está na lagoa, outra no brejo, outra no bosque.', sabia);
             await G.pipoca('Deixa com a gente! A gente acha rapidinho!');
             return;
@@ -432,6 +430,7 @@
 
     // ---------------- Passarela do Leste (saída) ----------------
     'pantano:3,0': {
+      triggers: ([{ x: 23, y: 4, w: 1, h: 5, if: P => !P.flags.pedra3, run: async G => { await G.say('Seu Zé Garça', 'Opa! Primeiro acorde o Jacaré lá na Toca.', { look: { skin: 2, hairColor: 1, cloth: 3, hair: 'curtinho' } }); await G.walkHero('l'); } }]),
       name: 'Passarela do Leste', seed: 73,
       map: [
         'TTTTTTTTTTTTTTTTTTTTTTTT',
