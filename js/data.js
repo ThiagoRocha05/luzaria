@@ -152,5 +152,34 @@
     desafio: { name: 'Desafio', taken: 1.25, window: 0.15 },
   };
 
-  window.Data = { ELEMS, elemMult, SKILLS, ITEMS, ENEMIES, enemyStats, MAT_ORDER, MAT_TIER, WEAPON_TYPES, PERKS, makeEquip, equipScore, rollEquip, rollConsumable, RARITY, xpToNext, baseStats, DIFF, ELEM_SUFFIX };
+
+  // ---------- Medalhas (recompensas de progresso; só leem Game.p) ----------
+  // tier: 1 bronze, 2 prata, 3 ouro, 4 sol. goal/prog para barra de progresso.
+  const PEDRAS = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'];
+  const countFlags = (P, pre) => { let n = 0; for (const k in P.flags) if (P.flags[k] && k.startsWith(pre)) n++; return n; };
+  const albumN = P => Object.keys(P.album || {}).filter(k => k !== 'cogumelinho' && P.album[k]).length;
+  const bossN = P => Object.keys(P.album || {}).filter(k => ENEMIES[k] && ENEMIES[k].boss && P.album[k]).length;
+  const pedrasN = P => PEDRAS.filter(f => P.flags[f]).length;
+  const questN = P => { let n = 0; for (const k in P.flags) if (P.flags[k] && /^quest_.*_done$/.test(k)) n++; return n; };
+  const MEDALS = [
+    { id: 'amigo', name: 'Melhor Amigo', desc: 'Encontrou o Pipoca.', icon: 'pipoca', tier: 1, goal: 1, prog: P => P.flags.pipoca ? 1 : 0 },
+    { id: 'chefe1', name: 'Primeiro Chefe', desc: 'Venceu um chefão.', icon: 'espada', tier: 1, goal: 1, prog: P => Math.max(bossN(P), P.flags.pedra1 ? 1 : 0) },
+    { id: 'bau10', name: 'Caça-Baús', desc: 'Abriu 10 baús.', icon: 'chave', tier: 1, goal: 10, prog: P => countFlags(P, 'chest:') },
+    { id: 'album10', name: 'Amigo dos Bichos', desc: '10 bichinhos no álbum.', icon: 'album', tier: 1, goal: 10, prog: albumN },
+    { id: 'nivel10', name: 'Crescendo', desc: 'Chegou ao nível 10.', icon: 'estrela', tier: 1, goal: 10, prog: P => P.level },
+    { id: 'raro', name: 'Olho de Águia', desc: 'Achou uma peça épica.', icon: 'cristal', tier: 2, goal: 1, prog: P => (P.inv || []).some(it => it.rarity >= 3) ? 1 : 0 },
+    { id: 'ajudante', name: 'Ajudante', desc: 'Ajudou 5 amigos.', icon: 'abracar', tier: 2, goal: 5, prog: questN },
+    { id: 'album20', name: 'Álbum de Ouro', desc: '20 bichinhos no álbum.', icon: 'album', tier: 2, goal: 20, prog: albumN },
+    { id: 'pedras4', name: 'Meio Sol', desc: 'Juntou 4 Pedras do Sol.', icon: 'sol', tier: 2, goal: 4, prog: pedrasN },
+    { id: 'bau40', name: 'Mestre dos Baús', desc: 'Abriu 40 baús.', icon: 'chave_g', tier: 2, goal: 40, prog: P => countFlags(P, 'chest:') },
+    { id: 'chefe6', name: 'Caça-Chefões', desc: 'Venceu 6 chefões.', icon: 'escudo', tier: 3, goal: 6, prog: bossN },
+    { id: 'lendario', name: 'Tesouro Lendário', desc: 'Achou uma peça lendária.', icon: 'estrela', tier: 3, goal: 1, prog: P => (P.inv || []).some(it => it.rarity >= 4) ? 1 : 0 },
+    { id: 'aura', name: 'Aura de Ouro', desc: 'Tudo de ouro ou melhor.', icon: 'peitoral', tier: 3, goal: 6, prog: P => ['arma', 'elmo', 'peitoral', 'braceletes', 'botas', 'escudo'].filter(k => P.equip[k] && MAT_TIER[P.equip[k].mat] >= 4).length },
+    { id: 'album40', name: 'Sabe-Tudo', desc: '40 bichinhos no álbum.', icon: 'album', tier: 3, goal: 40, prog: albumN },
+    { id: 'zerou', name: 'Herói de Luzaria', desc: 'Trouxe o Sol de volta!', icon: 'sol', tier: 4, goal: 1, prog: P => P.flags.zerou ? 1 : 0 },
+    { id: 'torre', name: 'Lenda da Torre', desc: 'Completou a Torre.', icon: 'golpes', tier: 4, goal: 1, prog: P => P.flags.torre_completa ? 1 : 0 },
+  ];
+  const MEDAL_TIERS = [null, { name: 'Bronze', h: 28, s: 60, l: 50 }, { name: 'Prata', h: 220, s: 12, l: 70 }, { name: 'Ouro', h: 46, s: 90, l: 56 }, { name: 'Sol', h: 20, s: 95, l: 58 }];
+
+  window.Data = { ELEMS, elemMult, SKILLS, ITEMS, ENEMIES, enemyStats, MAT_ORDER, MAT_TIER, WEAPON_TYPES, PERKS, makeEquip, equipScore, rollEquip, rollConsumable, RARITY, xpToNext, baseStats, DIFF, ELEM_SUFFIX, MEDALS, MEDAL_TIERS };
 })();
