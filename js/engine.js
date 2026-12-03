@@ -108,15 +108,53 @@
   // ---------- Save ----------
   const Save = {
     key: i => 'guardias_save_' + i,
-    load(i) { try { return JSON.parse(localStorage.getItem(this.key(i))); } catch (e) { return null; } },
-    write(i, data) { try { localStorage.setItem(this.key(i), JSON.stringify(data)); } catch (e) {} },
-    erase(i) { try { localStorage.removeItem(this.key(i)); } catch (e) {} },
+    bakKey: i => 'guardias_save_' + i + '_bak',
+    parse(raw) { if (!raw) return null; try { const d = JSON.parse(raw); return d && typeof d === 'object' && d.look ? d : null; } catch (e) { return null; } },
+    // lê a principal; se faltar ou estiver corrompida, usa a reserva
+    load(i) {
+      let raw = null, bak = null;
+      try { raw = localStorage.getItem(this.key(i)); bak = localStorage.getItem(this.bakKey(i)); } catch (e) { return null; }
+      const d = this.parse(raw) || this.parse(bak);
+      return d ? this.fix(d) : null;
+    },
+    // conserta saves antigos: P.equip aponta para o mesmo objeto de P.inv (por uid)
+    fix(P) {
+      if (!P || typeof P !== 'object') return P;
+      P.inv = Array.isArray(P.inv) ? P.inv.filter(it => it && typeof it === 'object') : [];
+      P.equip = P.equip || {}; P.flags = P.flags || {}; P.album = P.album || {}; P.losses = P.losses || {};
+      P.bag = P.bag || {}; P.keys = P.keys || {}; P.abilities = P.abilities || {}; P.skills = P.skills || []; P.skillSlots = P.skillSlots || [];
+      P.coins = P.coins || 0; P.crystals = P.crystals || 0;
+      const byUid = {}; P.inv.forEach(it => { if (it.uid && !byUid[it.uid]) byUid[it.uid] = it; });
+      for (const s of ['arma', 'elmo', 'peitoral', 'braceletes', 'botas', 'escudo']) {
+        const it = P.equip[s];
+        if (!it) { P.equip[s] = null; continue; }
+        if (it.uid && byUid[it.uid]) P.equip[s] = byUid[it.uid];
+        else { if (!it.uid) it.uid = 'e' + Date.now().toString(36) + s; P.inv.push(it); byUid[it.uid] = it; }
+      }
+      return P;
+    },
+    failT: 0,
+    // grava na reserva e depois na principal; avisa se não deu
+    write(i, data) {
+      let json;
+      try { json = JSON.stringify(data); } catch (e) { this.fail(); return false; }
+      try { localStorage.setItem(this.bakKey(i), json); } catch (e) {}
+      try { localStorage.setItem(this.key(i), json); return true; } catch (e) { this.fail(); return false; }
+    },
+    fail() {
+      const now = Date.now(); if (now - this.failT < 20000) return; this.failT = now;
+      if (window.UI && UI.toast) UI.toast('Não deu para salvar! Libere espaço.', UI.icon ? UI.icon('salvar') : null, '#e85a5a');
+    },
+    erase(i) { try { localStorage.removeItem(this.key(i)); localStorage.removeItem(this.bakKey(i)); } catch (e) {} },
+    persist() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} },
     exportCode(data) { try { return 'LUZ1' + btoa(unescape(encodeURIComponent(JSON.stringify(data)))); } catch (e) { return ''; } },
-    importCode(code) { try { code = (code || '').trim(); if (!code.startsWith('LUZ1')) return null; const d = JSON.parse(decodeURIComponent(escape(atob(code.slice(4))))); return d && d.look && d.name ? d : null; } catch (e) { return null; } },
+    importCode(code) { try { code = (code || '').trim(); if (!code.startsWith('LUZ1')) return null; const d = JSON.parse(decodeURIComponent(escape(atob(code.slice(4))))); return d && d.look && d.name ? this.fix(d) : null; } catch (e) { return null; } },
     async copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) { window.prompt('Copie o código abaixo:', text); return false; } },
     settings() { try { return JSON.parse(localStorage.getItem('guardias_settings')) || {}; } catch (e) { return {}; } },
     writeSettings(s) { try { localStorage.setItem('guardias_settings', JSON.stringify(s)); } catch (e) {} },
   };
+
+  Save.persist();
 
   // ---------- Voz ----------
   // Modos: 'off' (desligada), 'falas' (só diálogos e escolhas, padrão), 'tudo'.

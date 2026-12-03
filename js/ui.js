@@ -627,7 +627,7 @@
     for (const m of Data.MEDALS) {
       if (P.medals[m.id]) continue;
       let v = 0; try { v = m.prog(P); } catch (e) { v = 0; }
-      if (v >= m.goal) { P.medals[m.id] = Date.now(); got.push(m); if (!silent) medalQueue.push(m); }
+      if (v >= m.goal) { P.medals[m.id] = Date.now(); got.push(m); if (Data.medalPrize) Data.medalPrize(P, m); if (!silent) medalQueue.push(m); }
     }
     return got;
   }

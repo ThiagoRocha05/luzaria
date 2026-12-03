@@ -172,7 +172,18 @@
           items: [0, 1, 2, 3].map(i => ({ x: CX + 108, y: CY + i * 34, w: 150, h: 32 })),
           prev: { x: CX + 108, y: CY + 138, w: 40, h: 24, h1: 255 }, next: { x: CX + 218, y: CY + 138, w: 40, h: 24, h1: 255 },
           go: { x: CX + 266, y: CY + 136, w: 98, h: 24 },
+          sell: { x: CX + 268, y: CY + 74, w: 94, h: 21, h1: 45, s1: 75 },
         };
+      },
+      // peça guardada (não equipada) que pode virar moedas
+      sellable(it) { const P = Game.p; return !!it && P.equip[it.slot] !== it && Data.sellPrice(it) > 0; },
+      sellItem(it) {
+        const P = Game.p, price = Data.sellPrice(it), i = P.inv.indexOf(it);
+        if (i < 0 || !price) return;
+        P.inv.splice(i, 1); P.coins += price; this.selItem = null; this.sellAsk = false; this._cmp = null;
+        const list = this.slotList(); if (this.page > 0 && this.page * 4 >= list.length) this.page--;
+        Audio.sfx('star'); UI.toast(`Vendeu! +${price} moedas`, UI.icon('moeda'), '#f0c040');
+        UI.checkMedals();
       },
       toggleEquip(it) {
         const P = Game.p, s = SLOTS[this.slot];
@@ -183,17 +194,21 @@
       },
       u_equipar() {
         const r = this.eqRects(), list = this.slotList(), per = 4;
-        r.slots.forEach((b, i) => { if (Input.takeTap(b)) { this.slot = i; this.page = 0; this.selItem = null; Audio.sfx('cursor'); } });
-        if (Input.pressed('up')) { this.slot = (this.slot + 5) % 6; this.page = 0; this.selItem = null; Audio.sfx('cursor'); }
-        if (Input.pressed('down')) { this.slot = (this.slot + 1) % 6; this.page = 0; this.selItem = null; Audio.sfx('cursor'); }
+        r.slots.forEach((b, i) => { if (Input.takeTap(b)) { this.slot = i; this.page = 0; this.selItem = null; this.sellAsk = false; Audio.sfx('cursor'); } });
+        if (Input.pressed('up')) { this.slot = (this.slot + 5) % 6; this.page = 0; this.selItem = null; this.sellAsk = false; Audio.sfx('cursor'); }
+        if (Input.pressed('down')) { this.slot = (this.slot + 1) % 6; this.page = 0; this.selItem = null; this.sellAsk = false; Audio.sfx('cursor'); }
         if (Input.takeTap(r.prev) && this.page > 0) { this.page--; Audio.sfx('cursor'); }
         if (Input.takeTap(r.next) && (this.page + 1) * per < list.length) { this.page++; Audio.sfx('cursor'); }
         list.slice(this.page * per, this.page * per + per).forEach((it, i) => {
           if (Input.takeTap(r.items[i])) {
             if (this.selItem === it) this.toggleEquip(it);
-            else { this.selItem = it; this.selT = 0; Audio.sfx('cursor'); }
+            else { this.selItem = it; this.selT = 0; this.sellAsk = false; Audio.sfx('cursor'); }
           }
         });
+        if (this.sellable(this.selItem) && Input.takeTap(r.sell)) {
+          if (this.sellAsk) this.sellItem(this.selItem); else { this.sellAsk = true; Audio.sfx('cursor'); }
+          return;
+        }
         if (this.selItem && Input.takeTap(r.go)) this.toggleEquip(this.selItem);
         if (this.selItem && Input.pressed('a')) this.toggleEquip(this.selItem);
         this.selT = (this.selT || 0) + 1;
@@ -256,7 +271,11 @@
         ctx.fillStyle = 'rgba(20,16,24,0.25)'; ctx.beginPath(); ctx.ellipse(px + 49, py + 92, 22, 4, 0, 0, Math.PI * 2); ctx.fill();
         ctx.drawImage(spr, px + 17, py + 1 + bob + hop, 64, 96);
         ctx.restore();
-        if (this.selItem) { Font.draw(ctx, cur === this.selItem ? 'Usando' : 'Prévia', px + 5, py + 84, '#fff', '#241a30'); if (this.selT < 20) for (let i = 0; i < 5; i++) UI.twinkle(ctx, px + 20 + i * 15, py + 20 + ((i * 23 + this.selT * 2) % 60), 1 + (i % 2), '#fff6a0'); }
+        if (this.sellable(this.selItem)) {
+          const sb = Object.assign({}, r.sell, this.sellAsk ? { h1: 355, s1: 70 } : {});
+          UI.iconButton(ctx, sb, UI.icon('moeda'), this.sellAsk ? `Certeza? +${Data.sellPrice(this.selItem)}` : `Vender +${Data.sellPrice(this.selItem)}`);
+        }
+        if (this.selItem) { if (!this.sellable(this.selItem)) Font.draw(ctx, cur === this.selItem ? 'Usando' : 'Prévia', px + 5, py + 84, '#fff', '#241a30'); if (this.selT < 20) for (let i = 0; i < 5; i++) UI.twinkle(ctx, px + 20 + i * 15, py + 20 + ((i * 23 + this.selT * 2) % 60), 1 + (i % 2), '#fff6a0'); }
         const cells = [['lutar', 'atk'], ['defender', 'def'], ['fugir', 'agi'], ['coracao', 'maxhp']];
         cells.forEach(([ic, k], i) => {
           const cx2 = px + 4 + (i % 2) * 47, cy2 = py + 100 + Math.floor(i / 2) * 15;
@@ -518,7 +537,8 @@
   // ---------- Oficina da Vovó: melhora o material das peças equipadas ----------
   function forge() {
     return new Promise(resolve => {
-      const maxTier = Game.p.flags.pedra4 ? 5 : Game.p.flags.pedra2 ? 4 : 3;
+      // ouro após a 3ª Pedra, cristal após a 6ª, Aurora após a 8ª
+      const F = Game.p.flags, maxTier = F.pedra8 ? 6 : F.pedra6 ? 5 : F.pedra3 ? 4 : 3;
       const cost = it => { const t = Data.MAT_TIER[it.mat]; return { c: t * 2, m: t * 15 }; };
       const exit = { x: W - 84, y: H - 40, w: 70, h: 26, h1: 220, s1: 15 };
       const rect = i => ({ x: 20 + (i % 2) * 176, y: 44 + Math.floor(i / 2) * 44, w: 170, h: 40 });
@@ -531,12 +551,12 @@
             const it = Game.p.equip[s]; if (!it) return;
             if (Input.takeTap(rect(i))) {
               const P = Game.p, t = Data.MAT_TIER[it.mat];
-              if (t >= maxTier) { Audio.sfx('miss'); UI.toast('A Vovó ainda não sabe melhorar isso.', UI.icon('engrenagem'), '#c8902a'); return; }
+              if (t >= maxTier) { Audio.sfx('miss'); UI.toast(t >= 6 ? 'Já é Aurora, o melhor de todos!' : 'Traga mais Pedras do Sol primeiro.', UI.icon('engrenagem'), '#c8902a'); return; }
               const k = cost(it);
               if (P.crystals < k.c || P.coins < k.m) { Audio.sfx('miss'); UI.toast('Faltam cristais ou moedas.', UI.icon('cristal'), '#e85a5a'); return; }
               P.crystals -= k.c; P.coins -= k.m;
               const nm = Data.MAT_ORDER[t];
-              const better = Data.makeEquip(it.slot, nm, { rarity: it.rarity, elem: it.elem, perk: it.perk, type: it.type, ability: it.ability, unique: it.unique });
+              const better = Data.makeEquip(it.slot, nm, { rarity: it.rarity, elem: it.elem, perk: it.perk, type: it.type, ability: it.ability, unique: it.unique, raw: true });
               if (it.unique) better.name = it.name;
               Object.assign(it, better, { uid: it.uid });
               const b = rect(i); Gfx.Particles.burst(b.x + 14, b.y + 20, 16, { colors: ['#fff6a0', '#ffd84a', '#ffffff', '#ff9a3a'], speed: 1.6, life: 26 });
@@ -561,7 +581,7 @@
             ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(b.x + 13, b.y + 20 + d, 9, 0, Math.PI * 2); ctx.fill();
             ctx.drawImage(UI.itemIcon(it), b.x + 6, b.y + 13 + d);
             Font.draw(ctx, short(it.name, 20), b.x + 26, b.y + 5 + d, '#fff', 'rgba(20,16,24,0.6)');
-            Font.draw(ctx, can ? `▶ ${Hero.MATERIALS[Data.MAT_ORDER[t]].name}: ${c.c} crist. ${c.m} moedas` : 'Máximo por enquanto', b.x + 26, b.y + 22 + d, '#fff6c0', 'rgba(20,16,24,0.6)');
+            Font.draw(ctx, can ? `▶ ${Hero.MATERIALS[Data.MAT_ORDER[t]].name}: ${c.c} crist. ${c.m} moedas` : t >= 6 ? 'Já é o melhor!' : 'Máximo por enquanto', b.x + 26, b.y + 22 + d, '#fff6c0', 'rgba(20,16,24,0.6)');
           });
           UI.iconButton(ctx, exit, UI.icon('fugir'), 'Sair');
           ctx.restore();

@@ -35,7 +35,9 @@
       if (s.aura) { s.atk = Math.round(s.atk * 1.1); s.def = Math.round(s.def * 1.1); }
       return s;
     },
-    save() { if (!this.p) return; this.p.savedAt = Date.now(); Save.write(this.slot, this.p); },
+    save() { if (!this.p) return; this.p.savedAt = Date.now(); return Save.write(this.slot, this.p); },
+    // salva só quando há uma aventura em andamento (evita ressuscitar um save apagado na tela de escolha)
+    saveIfPlaying() { if (this.p && Engine.scenes.includes(World)) this.save(); },
     gainXP(n) {
       const P = this.p, st = this.stats(); if (st.perks.xp) n = Math.round(n * 1.2);
       P.xp += n; const ups = [];
@@ -77,6 +79,22 @@
   function neighborId(id, dx, dy) {
     const [area, c] = id.split(':'); const [x, y] = c.split(',').map(Number);
     return `${area}:${x + dx},${y + dy}`;
+  }
+
+  // ---------- Vovó na vila do Vale (fala nova depois da 1ª Pedra) ----------
+  const VOVO_LINES = ['Que orgulho! Minha Oficina agora mora em toda Fonte.', 'Junte cristais. Eu melhoro suas peças em qualquer Fonte!',
+    'Volte sempre, meu bem. A Vovó está torcendo!', 'Cada Pedra traz mais cor. Estou vendo daqui!', 'Lembre de comer. Herói com fome não luta!',
+    'Seu avô também era corajoso assim.', 'Quase lá! O sol já está voltando.', 'Ai, que saudade! Me conta tudo depois.'];
+  let vovoIcon = null;
+  function vovoVillage(id) {
+    const P = Game.p; if (id !== 'vale:0,0' || !P.flags.pedra1 || P.flags.final_feliz) return;
+    const n = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'].filter(f => P.flags[f]).length;
+    const key = 'vovo_vila_' + n; if (P.flags[key]) return; P.flags[key] = true;
+    if (!vovoIcon && window.Creatures && Creatures.defs.vovo) {
+      const src = (Creatures.portrait && Creatures.portrait('vovo')) || Creatures.map('vovo', 0);
+      if (src) { vovoIcon = Gfx.makeCanvas(16, 16); const x = vovoIcon.getContext('2d'), k = Math.min(16 / src.width, 16 / src.height); x.imageSmoothingEnabled = false; x.drawImage(src, Math.round(8 - src.width * k / 2), Math.round(16 - src.height * k), Math.round(src.width * k), Math.round(src.height * k)); }
+    }
+    setTimeout(() => { UI.toast('Vovó: ' + VOVO_LINES[(n - 1) % VOVO_LINES.length], vovoIcon || UI.icon('coracao'), '#e8a0c8'); if (Game.settings.voice) Voice.say(VOVO_LINES[(n - 1) % VOVO_LINES.length], 0.9, 'fala'); }, 900);
   }
 
   // ---------- Cena do mundo ----------
@@ -152,6 +170,9 @@
     return (plans[scr.id] = { bakeMap: rows.map(r => r.join('')), objs, hidden });
   }
 
+  // bicho fraco: 8 ou mais níveis abaixo da criança (nunca chefe)
+  function isWeak(e) { const d = Data.ENEMIES[e.type]; return !!Game.p && Game.p.level >= e.lvl + 8 && !(d && d.boss); }
+
   const World = {
     scr: null, baked: null, ents: [], player: null, busy: false, idle: 0, trail: [], ambient: [],
     transition: null, spiral: null, hintShown: {}, modTiles: null,
@@ -178,6 +199,7 @@
       this.entry = { screen: id, x, y };
       Game.save();
       if (scr.onEnter) this.run(scr.onEnter);
+      vovoVillage(id);
       this.idle = 0;
       if (scr.name && scr.name !== this.lastName) { this.banner = { text: UI.fmt(scr.name), t: 0 }; this.lastName = scr.name; }
     },
@@ -599,7 +621,8 @@
       pl.swing = 14; Audio.sfx('cursor');
       const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[pl.dir];
       for (let r = 1; r <= 1; r++) {
-        const en = this.entAt(pl.x + d[0] * r, pl.y + d[1] * r, e => e.kind === 'enemy' && !e.dead && !e.hidden);
+        const en = this.entAt(pl.x + d[0] * r, pl.y + d[1] * r, e => e.kind === 'enemy' && !e.dead && !e.hidden && !e.leaving);
+        if (en && isWeak(en)) { this.freeWeak(en); return; }
         if (en) { this.encounter(en, true); return; }
       }
     },
@@ -630,6 +653,12 @@
       for (const e of this.ents) {
         if (e.kind !== 'enemy' || e.dead) continue;
         e.anim += 1 / 60;
+        if (e.leaving) { // libertado pela espadada: sai pulando e some
+          e.leaving--; const k = e.leaving % 12;
+          e.px += e.leaveDx * 1.2; e.py = e.leaveY - Math.round(Math.sin(k / 12 * Math.PI) * 6) - (36 - e.leaving) * 0.3;
+          if (e.leaving <= 0) { e.dead = true; const i = this.ents.indexOf(e); if (i >= 0) this.ents.splice(i, 1); }
+          continue;
+        }
         if (e.pop) e.pop--;
         if (e.moving) {
           const tx = e.x * TS, ty = e.y * TS;
@@ -642,13 +671,12 @@
         if (e.stun > 0) { e.stun -= 1 / 60; continue; }
         e.cool -= 1 / 60;
         // contato
-        if (Math.abs(e.x - pl.x) + Math.abs(e.y - pl.y) === 1 && !pl.moving && pl.inv <= 0 && !e.flee) {
+        if (Math.abs(e.x - pl.x) + Math.abs(e.y - pl.y) === 1 && !pl.moving && pl.inv <= 0 && !e.flee && !e.leaving) {
           if (e.cool < 0.6) { this.encounter(e, false); return; }
         }
         if (e.cool > 0) continue;
         const dist = Math.abs(e.x - pl.x) + Math.abs(e.y - pl.y);
-        const weak = P.level >= e.lvl + 5 && !Data.ENEMIES[e.type].boss;
-        e.flee = weak && dist < 5;
+        e.flee = isWeak(e) && dist < 5;
         let dx = 0, dy = 0;
         if (dist < 5 && pl.inv <= 0) {
           const sx = Math.sign(pl.x - e.x), sy = Math.sign(pl.y - e.y);
@@ -669,19 +697,20 @@
         }
       }
     },
-    encounter(e, first) {
+    // espadada num bicho 8+ níveis abaixo: PUF de cores ali mesmo, ele sai pulando, +XP pequeno (k mínimo 0,2)
+    freeWeak(e) {
       if (this.busy || this.spiral) return;
-      const P = Game.p;
-      const weak = P.level >= e.lvl + 5 && !Data.ENEMIES[e.type].boss;
-      if (weak) { // vitória instantânea sem batalha
-        e.dead = true; this.ents.splice(this.ents.indexOf(e), 1);
-        const xp = Math.max(1, Math.round(Data.enemyStats(e.type, e.lvl).xp / 2));
-        Gfx.Particles.burst(e.px + 8, e.py + OY + 8, 14, { colors: ['#ff8ac8', '#8ae8ff', '#ffe04a', '#9aff8a'], speed: 1.5, life: 30 });
-        Audio.sfx('star'); UI.toast('+' + xp + ' XP', UI.icon('estrela'));
-        const ups = Game.gainXP(xp); if (ups.length) this.run(async G => { await G.levelUps(ups); });
-        P.album[e.type] = (P.album[e.type] || 0) + 1;
-        return;
-      }
+      const P = Game.p, pl = this.player;
+      e.solid = false; e.flee = false; e.moving = false; e.px = e.x * TS; e.py = e.y * TS;
+      e.leaving = 36; e.leaveY = e.py; e.leaveDx = Math.sign(e.x - pl.x) || (Math.random() < 0.5 ? -1 : 1);
+      const xp = Data.enemyXP(e.lvl, false, P.level);
+      Gfx.Particles.burst(e.px + 8, e.py + OY + 8, 18, { colors: ['#ff8ac8', '#8ae8ff', '#ffe04a', '#9aff8a', '#ffffff'], speed: 1.7, life: 32 });
+      Audio.sfx('star'); UI.toast('Libertou! +' + xp + ' XP', UI.icon('estrela'));
+      const ups = Game.gainXP(xp); if (ups.length) this.run(async G => { await G.levelUps(ups); });
+      P.album[e.type] = (P.album[e.type] || 0) + 1;
+    },
+    encounter(e, first) {
+      if (this.busy || this.spiral || e.leaving) return;
       this.busy = true;
       Audio.sfx('encounter');
       Audio.stopMusic();
@@ -1310,10 +1339,17 @@
     heal() { Game.p.hp = Game.stats().maxhp; },
     async fountain() {
       const P = Game.p;
-      Audio.sfx('heal'); API.heal(); P.respawn = { screen: World.scr.id, x: World.player.x, y: World.player.y };
-      Gfx.Particles.burst(World.player.px + 8, World.player.py + OY, 20, { colors: ['#9ad8ff', '#ffffff', '#fff6a0'], speed: 1.2, g: -0.03, life: 40 });
-      Game.save();
-      await UI.dialog(null, 'A fonte brilhou! Vida cheia e jogo salvo.', { color: '#5ac8ff' });
+      const cure = async () => {
+        Audio.sfx('heal'); API.heal(); P.respawn = { screen: World.scr.id, x: World.player.x, y: World.player.y };
+        Gfx.Particles.burst(World.player.px + 8, World.player.py + OY, 20, { colors: ['#9ad8ff', '#ffffff', '#fff6a0'], speed: 1.2, g: -0.03, life: 40 });
+        Game.save();
+      };
+      // depois do Javali, toda Fonte tem a Oficina da Vovó (até o material Aurora)
+      if (!P.flags.pedra1) { await cure(); await UI.dialog(null, 'A fonte brilhou! Vida cheia e jogo salvo.', { color: '#5ac8ff' }); return; }
+      const c = await UI.choice('A fonte brilhou! O que vamos fazer?', [{ label: 'Curar', icon: 'coracao', hue: 200 }, { label: 'Oficina', icon: 'engrenagem', hue: 40 }]);
+      await cure();
+      if (c === 1) await Menu.forge();
+      else await UI.dialog(null, 'Vida cheia e jogo salvo.', { color: '#5ac8ff' });
     },
     async unlock(door) {
       const P = Game.p; const k = door.big ? 'chave_grande' : 'chave';
@@ -1369,6 +1405,10 @@
     async shop(items) { return Menu.shop(items); },
     async forge() { return Menu.forge(); },
   };
+
+  // grava quando o app vai para o segundo plano ou a página fecha
+  window.addEventListener('pagehide', () => Game.saveIfPlaying());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) Game.saveIfPlaying(); });
 
   window.Game = Game; window.World = World; window.WorldAPI = API; window.SCREENS = SCREENS; window.REGIONS = REGIONS;
   window.registerRegion = region;

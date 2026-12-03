@@ -61,12 +61,20 @@
     ostra_brava: { name: 'Ostra Brava', elem: 'agua', lvl: 14, hp: 1.2, atk: 1.2, def: 1.2, agi: 4, ai: ['charge'], region: 3 },
     rei_pinca: { name: 'Rei Pinça', elem: 'agua', lvl: 16, hp: 3.4, atk: 1.25, def: 1.3, agi: 6, ai: ['boss_pinca'], boss: true, region: 3 },
   };
+  // Fraquezas declaradas (o combate lê e.weak; vale também para inimigos definidos nas regiões)
+  const WEAK = { friozao: 'fogo' };
+  // XP pela diferença de nível: k = 1 + 0,1·(Le − Lj) em [0,2; 1,3]; chefe ×4 com k mínimo 0,5
+  function xpFactor(le, lj, boss) { return Math.max(boss ? 0.5 : 0.2, Math.min(1.3, 1 + 0.1 * (le - lj))); }
+  function enemyXP(lvl, boss, lj) {
+    if (lj == null) lj = window.Game && Game.p ? Game.p.level : lvl;
+    return Math.max(1, Math.round((5 + 2 * lvl) * (boss ? 4 : 1) * xpFactor(lvl, lj, boss)));
+  }
   function enemyStats(type, lvlOverride) {
     const e = ENEMIES[type]; const lvl = lvlOverride || e.lvl;
     return {
-      type, name: e.name, elem: e.elem, lvl, boss: !!e.boss, ai: e.ai.slice(),
+      type, name: e.name, elem: e.elem, weak: e.weak || WEAK[type] || null, lvl, boss: !!e.boss, ai: e.ai.slice(),
       maxhp: Math.round((16 + lvl * 7) * e.hp * (e.boss ? 1.5 : 1)), atk: Math.round((5 + lvl * 2.1) * e.atk), def: Math.round((2 + lvl * 1.3) * e.def), agi: e.agi + lvl,
-      xp: Math.round((5 + 2 * lvl) * (e.boss ? 4 : 1)), coins: Math.round((2 + lvl) * (e.boss ? 8 : 1)),
+      xp: enemyXP(lvl, !!e.boss), coins: Math.round((2 + lvl) * (e.boss ? 8 : 1)),
     };
   }
 
@@ -89,25 +97,54 @@
     crit: { name: 'Golpe perfeito mais fácil' }, thorns: { name: 'Devolve parte do dano' }, lucky: { name: 'Mais tesouros' },
   };
   let uid = 1;
+  const RAR_MULT = [1, 1, 1.08, 1.16, 1.25]; // 1 a 4 estrelas: raridade pesa menos que material
+  // material "da região" (o mais comum nos baús dela); peça de habilidade vem um degrau acima
+  const REGION_BASE = { 1: 'couro', 2: 'bronze', 3: 'bronze', 4: 'prata', 5: 'prata', 6: 'ouro', 7: 'ouro', 8: 'cristal', 9: 'cristal', 10: 'sol' };
+  // prêmios de missões secundárias e segredos mantêm a raridade roteirizada
+  const KEEP_RARITY = new Set(['Tiara Dourada da Cocó', 'Chapéu do Professor Gugu', 'Colete do Lobo Alfa', 'Pulseiras de Girino', 'Galochas do Tico',
+    'Arpão do Bigode', 'Tiara da Última Flor', 'Martelo Tchan-Tchan', 'Luvas-Abraço do Iéti', 'Elmo Lanterna-Azul', 'Escudo Algodão-Doce', 'Elmo da Aurora',
+    'Martelo Quebra-Geodo', 'Botas Pé-de-Toupeira']);
+  function curRegion() { const w = window.World; return w && w.scr ? { num: w.scr.regionNum || 1, id: w.scr.region } : null; }
+  // ajusta prêmios roteirizados das regiões (chamadas de makeEquip feitas pelos roteiros, não sorteio nem oficina)
+  function scriptedAdjust(slot, mat, opts) {
+    const reg = curRegion(); if (!reg) return { mat, rarity: opts.rarity || 1 };
+    let rarity = opts.rarity || 1;
+    const top = Math.max(...(REGION_MATS[Math.min(10, reg.num)] || ['couro']).map(m => MAT_TIER[m]));
+    const secret = MAT_TIER[mat] > top; // material acima do que a região sorteia: segredo de volta ao mapa
+    if (rarity >= 3 && reg.id !== 'torre' && !KEEP_RARITY.has(opts.name) && !secret) rarity = 2;
+    if (opts.ability) {
+      const want = Math.min(6, MAT_TIER[REGION_BASE[Math.min(10, reg.num)]] + 1);
+      if (MAT_TIER[mat] < want) mat = MAT_ORDER[want - 1];
+    }
+    return { mat, rarity };
+  }
+  // opts.raw: sem ajuste (oficina, sorteio). Números: design/conselho_decisoes.md
   function makeEquip(slot, mat, opts = {}) {
+    if (!opts.raw) { const adj = scriptedAdjust(slot, mat, opts); mat = adj.mat; opts = Object.assign({}, opts, { rarity: adj.rarity }); }
     const tier = MAT_TIER[mat]; const rarity = opts.rarity || 1;
-    const rm = [1, 1, 1.15, 1.3, 1.5][rarity];
+    const rm = RAR_MULT[rarity];
     const it = { uid: 'e' + Date.now().toString(36) + (uid++), kind: 'equip', slot, mat, rarity, elem: opts.elem || null, perk: opts.perk || null, atk: 0, def: 0, agi: 0, hp: 0 };
     if (slot === 'arma') {
       it.type = opts.type || 'espada'; const W = WEAPON_TYPES[it.type];
-      it.atk = Math.round((3 + tier * 4) * W.atk * rm); it.agi = W.agi;
+      it.atk = Math.round((3 + tier * 6) * W.atk * rm); it.agi = W.agi;
       it.name = opts.name || `${W.name} ${MAT_ADJ[mat]}${it.elem ? ' ' + ELEM_SUFFIX[it.elem] : ''}`;
     } else {
-      if (slot === 'elmo') { it.def = Math.round((1 + tier * 1.5) * rm); it.hp = Math.round(tier * 3 * rm); }
-      if (slot === 'peitoral') it.def = Math.round((1 + tier * 2.5) * rm);
-      if (slot === 'braceletes') { it.atk = Math.round(tier * 1.5 * rm); it.def = Math.round(tier * 0.5 * rm); }
-      if (slot === 'botas') { it.agi = Math.round(tier * 1.5 * rm); it.def = Math.round(tier * 0.8 * rm); }
-      if (slot === 'escudo') { it.def = Math.round((1 + tier * 2) * rm); it.block = 0.05 * tier; }
+      if (slot === 'elmo') { it.def = Math.round((1 + tier * 2.2) * rm); it.hp = Math.round(tier * 4 * rm); }
+      if (slot === 'peitoral') it.def = Math.round((1 + tier * 3.5) * rm);
+      if (slot === 'braceletes') { it.atk = Math.round(tier * 2 * rm); it.def = Math.round(tier * 0.7 * rm); }
+      if (slot === 'botas') { it.agi = Math.round(tier * 1.5 * rm); it.def = Math.round(tier * 1.1 * rm); }
+      if (slot === 'escudo') { it.def = Math.round((1 + tier * 3) * rm); it.block = 0.05 * tier; }
       it.name = opts.name || `${SLOT_ARMOR_NAMES[slot]} ${MAT_ADJ[mat]}${it.elem ? ' ' + ELEM_SUFFIX[it.elem] : ''}`;
     }
     if (opts.ability) it.ability = opts.ability;
     if (opts.unique) it.unique = true;
     return it;
+  }
+  // preço de venda (moedas) por material e raridade; peças únicas/de habilidade não se vendem
+  const SELL_MAT = [0, 4, 8, 14, 22, 32, 45], SELL_RAR = [0, 1, 1.5, 2.2, 3];
+  function sellPrice(it) {
+    if (!it || it.kind !== 'equip' || it.unique || it.ability) return 0;
+    return Math.round(SELL_MAT[MAT_TIER[it.mat] || 1] * SELL_RAR[it.rarity || 1]);
   }
   // pontuação para comparar itens (setas verde/vermelha)
   function equipScore(it) {
@@ -131,7 +168,7 @@
     const elem = (slot === 'arma' || rarity >= 2) ? elems[(Math.random() * elems.length) | 0] : null;
     const types = Object.keys(WEAPON_TYPES).filter(t => t !== 'madeira');
     const perk = rarity >= 3 ? Object.keys(PERKS)[(Math.random() * 6) | 0] : null;
-    return makeEquip(slot, mat, { rarity, elem, perk, type: types[(Math.random() * types.length) | 0] });
+    return makeEquip(slot, mat, { rarity, elem, perk, type: types[(Math.random() * types.length) | 0], raw: true });
   }
   function rollConsumable(region) {
     const pool = region <= 1 ? ['maca', 'maca', 'maca', 'antidoto', 'pao'] : ['maca', 'pao', 'pao', 'pocao', 'antidoto'];
@@ -142,7 +179,7 @@
   const RARITY = [null, { name: 'Comum', color: '#e8e4f0' }, { name: 'Raro', color: '#5ac8ff' }, { name: 'Épico', color: '#d07aff' }, { name: 'Lendário', color: '#ffb02a' }];
 
   // ---------- Progressão ----------
-  const xpToNext = n => 10 + 8 * n;
+  const xpToNext = n => 12 + 10 * n;
   function baseStats(lvl) {
     return { maxhp: Math.round(30 + (lvl - 1) * 6), atk: Math.round(8 + (lvl - 1) * 2), def: Math.round(4 + (lvl - 1) * 1.5), agi: Math.round(5 + (lvl - 1)) };
   }
@@ -179,7 +216,15 @@
     { id: 'zerou', name: 'Herói de Luzaria', desc: 'Trouxe o Sol de volta!', icon: 'sol', tier: 4, goal: 1, prog: P => P.flags.zerou ? 1 : 0 },
     { id: 'torre', name: 'Lenda da Torre', desc: 'Completou a Torre.', icon: 'golpes', tier: 4, goal: 1, prog: P => P.flags.torre_completa ? 1 : 0 },
   ];
+  // prêmio entregue quando a medalha é ganha (por nível da medalha)
+  const MEDAL_PRIZE = [null, { crystals: 2, coins: 30 }, { crystals: 4, coins: 80 }, { crystals: 6, coins: 150 }, { crystals: 10, coins: 300 }];
+  function medalPrize(P, m) {
+    const pr = MEDAL_PRIZE[m.tier] || MEDAL_PRIZE[1];
+    P.crystals = (P.crystals || 0) + pr.crystals; P.coins = (P.coins || 0) + pr.coins;
+    if (window.UI && UI.toast) UI.toast(`Prêmio: +${pr.crystals} cristais, +${pr.coins} moedas`, UI.icon('cristal'), '#5ac8ff');
+    return pr;
+  }
   const MEDAL_TIERS = [null, { name: 'Bronze', h: 28, s: 60, l: 50 }, { name: 'Prata', h: 220, s: 12, l: 70 }, { name: 'Ouro', h: 46, s: 90, l: 56 }, { name: 'Sol', h: 20, s: 95, l: 58 }];
 
-  window.Data = { ELEMS, elemMult, SKILLS, ITEMS, ENEMIES, enemyStats, MAT_ORDER, MAT_TIER, WEAPON_TYPES, PERKS, makeEquip, equipScore, rollEquip, rollConsumable, RARITY, xpToNext, baseStats, DIFF, ELEM_SUFFIX, MEDALS, MEDAL_TIERS };
+  window.Data = { ELEMS, elemMult, SKILLS, ITEMS, ENEMIES, enemyStats, MAT_ORDER, MAT_TIER, WEAPON_TYPES, PERKS, makeEquip, equipScore, rollEquip, rollConsumable, RARITY, xpToNext, baseStats, DIFF, ELEM_SUFFIX, MEDALS, MEDAL_TIERS, MEDAL_PRIZE, medalPrize, sellPrice, xpFactor, enemyXP, REGION_MATS, REGION_BASE, MAT_ADJ };
 })();

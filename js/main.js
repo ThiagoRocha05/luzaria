@@ -454,10 +454,22 @@
   function startWorld(isNew) {
     Audio.musicOn = Game.settings.music; Audio.sfxOn = Game.settings.sfx; Voice.enabled = Game.settings.voice;
     // garante campos novos em saves antigos
-    const P = Game.p; P.flags = P.flags || {}; P.album = P.album || {}; P.losses = P.losses || {};
+    const P = Game.p; Save.fix(P); // religa equipamento ao inventário e completa campos de saves antigos
     Engine.replace(World);
     World.lastName = null;
     World.load(P.screen, P.x, P.y, P.dir);
+  }
+
+  // ---------- Salvar depois de vencer chefe ----------
+  // embrulha Battle.start sem mexer na batalha: vitória contra chefe grava na hora e de novo após o roteiro do prêmio
+  if (window.Battle && !Battle._saveWrap) {
+    const start0 = Battle.start.bind(Battle);
+    Battle._saveWrap = true;
+    Battle.start = (list, opts) => start0(list, opts).then(r => {
+      const boss = r === 'win' && (list || []).some(e => { const d = Data.ENEMIES[e && e.type]; return d && d.boss; });
+      if (boss && Game.p) { Game.save(); setTimeout(() => { if (Game.p && Engine.scenes.includes(World)) Game.save(); }, 4000); }
+      return r;
+    });
   }
 
   // ---------- Boot ----------
