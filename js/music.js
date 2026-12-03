@@ -174,35 +174,63 @@
   };
 
   // ---------- BATTLE: batalha comum, enérgica (Lá menor) ----------
-  const batC = 'Am Am F G Am Am F E Dm Am F G Dm E Am E';
+  // A (16 compassos) + B heroica em Dó (16) + ponte staccato (8) = 40 compassos, ~60 s de loop.
+  const batC = 'Am Am F G Am Am F E Dm Am F G Dm E Am E' +
+    ' F G Em Am F G E E Dm Em F G Am G F E' +
+    ' Dm Dm E E Dm Dm E E';
   S.battle = {
     bpm: 160,
     tracks: [
       { type: 'square', vol: 0.12, n: bars([
+        // A
         'A5 - E5 A5 C6 - B5 A5', 'G5 A5 - E5 - . E5 G5', 'A5 - F5 A5 C6 - D6 C6', 'B5 - G5 - D5 - G5 B5',
         'A5 - E5 A5 C6 - E6 -', 'D6 C6 B5 A5 - . A5 B5', 'C6 - A5 - F5 - A5 C6', 'B5 - G#5 - E5 - B4 -',
         'D5 - F5 - A5 - D6 -', 'C6 - B5 - A5 - E5 -', 'F5 - A5 - C6 - F6 -', 'D6 - B5 - G5 - B5 -',
-        'A5 - D6 - F6 - E6 D6', 'E6 - B5 - G#5 - B5 -', 'A5 - E5 - C5 - E5 -', 'B4 - E5 - G#5 - B5 -']) },
+        'A5 - D6 - F6 - E6 D6', 'E6 - B5 - G#5 - B5 -', 'A5 - E5 - C5 - E5 -', 'B4 - E5 - G#5 - B5 -',
+        // B
+        'C6 - A5 - F5 - A5 C6', 'D6 - B5 - G5 - B5 D6', 'E6 - D6 B5 G5 - E5 G5', 'A5 - - - E5 - A5 -',
+        'F5 G5 A5 - C6 - A5 F5', 'G5 A5 B5 - D6 - B5 G5', 'G#5 - B5 - E6 - D6 B5', 'G#5 - - - E5 - . .',
+        'F5 - A5 - D6 - C6 A5', 'G5 - B5 - E6 - D6 B5', 'A5 - C6 - F6 - E6 C6', 'D6 - - B5 G5 - D6 -',
+        'E6 - C6 - A5 - C6 E6', 'D6 - B5 - G5 - B5 D6', 'C6 - A5 - F5 - A5 C6', 'B5 - G#5 - E5 - G#5 B5',
+        // ponte
+        'D5 . D5 F5 . F5 A5 .', 'D6 . C6 . A5 . F5 .', 'E5 . E5 G#5 . G#5 B5 .', 'E6 . D6 . B5 . G#5 .',
+        'F5 . F5 A5 . A5 D6 .', 'F6 . E6 . D6 . A5 .', 'G#5 - B5 - D6 - E6 -', 'E6 - - - B5 - G#5 B5']) },
       { type: 'sawtooth', vol: 0.05, n: voice(batC, '5 . 3h 3h . 5 . 3h', 4) },
       { type: 'triangle', vol: 0.22, n: voice(batC, '1 8 1 8 1 8 1 8', 2) },
     ],
-    drums: rep('khskkhsh', 16),
+    drums: rep('khskkhsh', 16) + rep('k.hsk.hs', 16) + rep('k.k.s.s.', 6) + 'kkskkkss' + 'ssssssss',
   };
 
   // ---------- BOSS: chefe, intensa (Fá# menor) ----------
-  const bossC = 'F#m D E C# F#m D E C# Bm C#m D E Bm D C# C#';
+  // A (16) + B (16) + ponte (8) = 40 compassos, ~56 s. Camada intensa (hi) para vida baixa.
+  const bossC = 'F#m D E C# F#m D E C# Bm C#m D E Bm D C# C#' +
+    ' D E C#m F#m D E C# C# Bm C#m D E F#m E D C#' +
+    ' Bm Bm C# C# Bm Bm C# C#';
   S.boss = {
-    bpm: 172,
+    bpm: 172, bpmHi: 180,
     tracks: [
       { type: 'square', vol: 0.12, n: bars([
+        // A
         'F#5 - F#5 A5 - F#5 C#6 -', 'D6 - C#6 - A5 - F#5 -', 'E5 - E5 G#5 - E5 B5 -', 'C#6 - - - F5 - G#5 -',
         'F#5 A5 C#6 F#6 - E6 C#6 A5', 'D6 - A5 - F#5 - A5 D6', 'E6 - B5 - G#5 - E5 G#5', 'F5 - G#5 - C#6 - - -',
         'B5 - - D6 C#6 - B5 -', 'G#5 - - B5 A5 - G#5 -', 'A5 - F#5 - D5 - F#5 A5', 'B5 - G#5 - E5 - G#5 B5',
-        'D6 - C#6 - B5 - A5 -', 'F#5 - A5 - D6 - F#6 -', 'F6 - - - C#6 - G#5 -', 'F5 - G#5 - C#6 - - -']) },
+        'D6 - C#6 - B5 - A5 -', 'F#5 - A5 - D6 - F#6 -', 'F6 - - - C#6 - G#5 -', 'F5 - G#5 - C#6 - - -',
+        // B
+        'A5 - F#5 - D6 - A5 F#5', 'B5 - G#5 - E6 - B5 G#5', 'C#6 - E6 - G#5 - E6 C#6', 'F#6 - - - C#6 - A5 -',
+        'D6 C#6 A5 - F#5 - A5 D6', 'E6 D6 B5 - G#5 - B5 E6', 'F6 - G#6 - F6 - C#6 -', 'G#5 - F5 - C#5 - . .',
+        'D6 - B5 - F#5 - B5 D6', 'E6 - C#6 - G#5 - C#6 E6', 'F#6 - D6 - A5 - D6 F#6', 'G#6 - - - E6 - B5 -',
+        'F#6 - C#6 - A5 - F#5 -', 'G#5 - B5 - E6 - G#6 -', 'F#6 - D6 - A5 - F#5 -', 'F5 - G#5 - C#6 - - -',
+        // ponte
+        'B4 . B4 D5 . D5 F#5 .', 'B5 . A5 . F#5 . D5 .', 'C#5 . C#5 F5 . F5 G#5 .', 'C#6 . B5 . G#5 . F5 .',
+        'D5 . D5 F#5 . F#5 B5 .', 'D6 . C#6 . B5 . F#5 .', 'F5 - G#5 - C#6 - F6 -', 'G#6 - - - F6 - C#6 -']) },
       { type: 'sawtooth', vol: 0.08, n: voice(bossC, '1 1 8 1 1 8 1 8', 2) },
-      { type: 'square', vol: 0.05, n: voice(bossC, '3 5 3 5 3 5 3 5', 4) },
+      { type: 'square', vol: 0.05, lo: true, n: voice(bossC, '3 5 3 5 3 5 3 5', 4) },
+      // camada intensa: arpejo rápido no agudo + contracanto grave em quintas
+      { type: 'square', vol: 0.045, hi: true, n: voice(bossC, '1 3 5 8 3h 8 5 3', 5) },
+      { type: 'sawtooth', vol: 0.05, hi: true, n: voice(bossC, '5l 5l 1 5l 5l 1 5l 1', 3) },
     ],
-    drums: rep('kkshkksh', 16),
+    drums: rep('kkshkksh', 16) + rep('k.skk.sh', 16) + rep('k.k.s.s.', 6) + 'kkskkkss' + 'ssssssss',
+    drumsHi: rep('kkskksks', 38) + 'kkssssss' + 'ssssssss',
   };
 
   // ---------- CHUVISCA: chefe final, dramática e melancólica (Ré menor) ----------
@@ -217,9 +245,14 @@
         'A#5 - A5 - G5 - D5 -', 'C#6 - - - E6 - A5 -', 'D6 - A5 - F5 - D5 -', 'C#5 - E5 - A5 - - -']) },
       { type: 'sine', vol: 0.1, n: voice(chuC, '1 3 5 8 5 3 1 3', 4) },
       { type: 'triangle', vol: 0.22, n: voice(chuC, '1 . 1 8 1 . 5 .', 2) },
-      { type: 'sawtooth', vol: 0.05, n: voice(chuC, '1 - - - 3 - - -', 4) },
+      { type: 'sawtooth', vol: 0.05, lo: true, n: voice(chuC, '1 - - - 3 - - -', 4) },
+      // camada intensa (vida baixa): arpejo agudo e baixo pulsante
+      { type: 'square', vol: 0.045, hi: true, n: voice(chuC, '1 5 8 5 3h 5 8 5', 5) },
+      { type: 'sawtooth', vol: 0.06, hi: true, n: voice(chuC, '1 1 8 1 1 8 1 1', 2) },
     ],
+    bpmHi: 148,
     drums: rep('k.hsk.ks', 16),
+    drumsHi: rep('kkhskkss', 15) + 'kkssssss',
   };
 
   // ---------- VICTORY: fanfarra curta (Dó maior, 24 colcheias) ----------

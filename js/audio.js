@@ -217,7 +217,126 @@
     }],
     talk: [0.15, t => osc({ t, type: 'triangle', f: rnd(480, 720), dur: 0.035, vol: 0.045 })],
     star: [0.03, t => { bell(t, 1568, 0.25, 0.07); bell(t + 0.06, 2093, 0.35, 0.07); }],
+
+    // ----- golpes por arma (A3) -----
+    // espada: assobio curto + corte metálico que ressoa
+    hit_espada: [0.07, t => {
+      noise({ t, dur: 0.06, vol: 0.22, a: 0.012, f: 2500, f2: 6000, q: 1.2 });
+      const ti = t + 0.04;
+      noise({ t: ti, dur: 0.03, vol: 0.45, a: 0.001, ft: 'highpass', f: 3500 });
+      thump(ti, 190, 60, 0.14, 0.45);
+      osc({ t: ti, type: 'square', f: 520, f2: 300, dur: 0.06, vol: 0.06, lp: 2500 });
+      [[1870, 0.09, 0.35], [2960, 0.06, 0.25], [4410, 0.035, 0.15]].forEach(([f, v, d]) => osc({ t: ti, f, dur: d, vol: v, a: 0.001, rev: 0.3 }));
+    }],
+    // machado: golpe pesado de madeira, estalo e lasquinhas
+    hit_machado: [0.07, t => {
+      noise({ t, dur: 0.08, vol: 0.2, a: 0.02, f: 700, f2: 1800, q: 1 });
+      const ti = t + 0.06;
+      thump(ti, 150, 40, 0.24, 0.65);
+      noise({ t: ti, dur: 0.05, vol: 0.5, a: 0.001, f: 1100, q: 2.5 });
+      osc({ t: ti, type: 'sawtooth', f: 180, f2: 70, dur: 0.12, vol: 0.12, lp: 900 });
+      noise({ t: ti + 0.01, dur: 0.25, vol: 0.2, ft: 'lowpass', f: 800, f2: 200, rev: 0.15 });
+      for (let i = 0; i < 3; i++) noise({ t: ti + rnd(0.03, 0.13), dur: 0.015, vol: 0.08, f: rnd(2200, 3200), q: 3 });
+    }],
+    // martelo: PÃ grave de bigorna com um "boing" de desenho animado
+    hit_martelo: [0.06, t => {
+      const ti = t + 0.03;
+      thump(ti, 130, 32, 0.4, 0.8, 0.15);
+      osc({ t: ti, type: 'square', f: 95, f2: 55, dur: 0.16, vol: 0.14, lp: 700 });
+      [[330, 0.1, 0.35], [830, 0.07, 0.25], [1290, 0.05, 0.15]].forEach(([f, v, d]) => osc({ t: ti, f, dur: d, vol: v, a: 0.001, rev: 0.3 }));
+      noise({ t: ti, dur: 0.45, vol: 0.3, a: 0.002, ft: 'lowpass', f: 600, f2: 120, rev: 0.3 });
+      osc({ t: ti + 0.08, type: 'triangle', f: 220, f2: 330, dur: 0.25, vol: 0.05, vib: [14, 30] });
+    }],
+    // lança: zíper rápido subindo e uma estocada fina que tilinta
+    hit_lanca: [0.07, t => {
+      noise({ t, dur: 0.07, vol: 0.25, a: 0.01, f: 900, f2: 5500, q: 1.6 });
+      const ti = t + 0.06;
+      noise({ t: ti, dur: 0.02, vol: 0.45, a: 0.001, ft: 'highpass', f: 4500 });
+      osc({ t: ti, type: 'triangle', f: 1500, f2: 700, dur: 0.04, vol: 0.1 });
+      thump(ti, 220, 80, 0.1, 0.35);
+      bell(ti + 0.01, 2349, 0.25, 0.05, 0.3);
+    }],
+    // varinha: zap mágico descendo com faíscas
+    hit_varinha: [0.06, t => {
+      osc({ t, f: 2600, f2: 900, dur: 0.12, vol: 0.1, vib: [30, 60] });
+      osc({ t, type: 'square', f: 1300, f2: 450, dur: 0.1, vol: 0.04, lp: 3000 });
+      thump(t + 0.02, 160, 70, 0.1, 0.3);
+      noise({ t, dur: 0.15, vol: 0.06, ft: 'highpass', f: 6000, rev: 0.3 });
+      twinkles(t + 0.05, 4, 0.2, 0.05);
+    }],
+    // dano recebido: abafado, grave e um "ai" descendo (bem diferente do golpe dado)
+    hurt: [0.05, t => {
+      noise({ t, dur: 0.08, vol: 0.45, a: 0.001, ft: 'lowpass', f: 900, q: 0.7 });
+      thump(t, 110, 40, 0.22, 0.6);
+      osc({ t, type: 'square', f: 360, f2: 150, dur: 0.2, vol: 0.09, lp: 1200, vib: [22, 15] });
+      osc({ t: t + 0.02, type: 'triangle', f: 659, dur: 0.08, vol: 0.08 });
+      osc({ t: t + 0.1, type: 'triangle', f: 494, dur: 0.16, vol: 0.08 });
+      noise({ t: t + 0.03, dur: 0.2, vol: 0.12, ft: 'lowpass', f: 400, rev: 0.1 });
+    }],
+    // toque cedo: "tok" de madeira e um "hm?" curioso subindo, sem castigo
+    cedo: [0.04, t => {
+      osc({ t, type: 'triangle', f: 600, f2: 560, dur: 0.06, vol: 0.06 });
+      noise({ t, dur: 0.02, vol: 0.05, f: 1800, q: 3 });
+      osc({ t: t + 0.07, f: 520, f2: 640, glide: 0.12, dur: 0.14, vol: 0.05, a: 0.02, rev: 0.2 });
+    }],
+    // quase: golpe leve e duas notas subindo, encorajando
+    quase: [0.03, t => {
+      noise({ t, dur: 0.03, vol: 0.25, a: 0.001, f: 2500, q: 0.8 });
+      thump(t, 160, 60, 0.12, 0.35);
+      osc({ t: t + 0.04, type: 'triangle', f: 784, dur: 0.1, vol: 0.08 });
+      osc({ t: t + 0.12, type: 'triangle', f: 988, dur: 0.2, vol: 0.08, rev: 0.2 });
+      bell(t + 0.12, 1976, 0.2, 0.03);
+    }],
+    // combo: arpejo subindo com vento e brilho
+    combo: [0.02, t => {
+      thump(t, 170, 55, 0.12, 0.3);
+      [784, 988, 1175, 1568, 1976].forEach((f, i) => osc({ t: t + i * 0.04, type: 'triangle', f, dur: 0.12, vol: 0.08, rev: 0.15 }));
+      noise({ t, dur: 0.25, vol: 0.06, a: 0.1, f: 1000, f2: 6000, q: 1.2 });
+      bell(t + 0.2, 2637, 0.4, 0.05, 0.4);
+    }],
+    // Ataque em Dupla: dois golpes cruzados e um acorde heroico
+    dupla: [0.03, t => {
+      noise({ t, dur: 0.03, vol: 0.4, a: 0.001, f: 3000, q: 0.8 });
+      thump(t, 180, 50, 0.15, 0.45);
+      noise({ t: t + 0.02, dur: 0.1, vol: 0.1, a: 0.03, f: 1200, f2: 4000, q: 1.4 });
+      noise({ t: t + 0.12, dur: 0.035, vol: 0.45, a: 0.001, f: 2200, q: 0.8 });
+      thump(t + 0.12, 150, 40, 0.2, 0.55);
+      [523, 659, 784].forEach(f => osc({ t: t + 0.14, type: 'square', f, dur: 0.35, vol: 0.045, lp: 2800, rev: 0.25 }));
+      bell(t + 0.16, 1047, 0.4, 0.06); bell(t + 0.2, 1319, 0.4, 0.05);
+    }],
+    // espadada no campo: só o vento da lâmina (leve, toca muitas vezes)
+    swing: [0.1, t => {
+      noise({ t, dur: 0.13, vol: 0.18, a: 0.03, f: 700, f2: 3200, q: 1.5 });
+      noise({ t: t + 0.05, dur: 0.06, vol: 0.04, ft: 'highpass', f: 5000 });
+      osc({ t, type: 'triangle', f: 300, f2: 180, dur: 0.08, vol: 0.03 });
+    }],
+    // PUF da libertação: nuvem abafada, "pop" e brilho subindo
+    liberta: [0.03, t => {
+      noise({ t, dur: 0.35, vol: 0.4, a: 0.005, ft: 'lowpass', f: 1500, f2: 300, rev: 0.35 });
+      thump(t, 200, 70, 0.15, 0.4);
+      osc({ t, f: 300, f2: 900, dur: 0.06, vol: 0.1 });
+      osc({ t: t + 0.1, f: 523, f2: 2093, dur: 0.4, vol: 0.06, a: 0.05, vib: [8, 20], rev: 0.4 });
+      [1047, 1319, 1568, 2093].forEach((f, i) => bell(t + 0.25 + i * 0.06, f, 0.5, 0.06, 0.4));
+      twinkles(t + 0.4, 5, 0.5, 0.04);
+    }],
+    // medalha: fanfarra curta, brilho metálico e acorde sustentado
+    medalha: [0.01, t => {
+      noise({ t, dur: 0.6, vol: 0.05, a: 0.2, ft: 'highpass', f: 7000, rev: 0.4 });
+      [784, 1047, 1319, 1568].forEach((f, i) => osc({ t: t + i * 0.09, type: 'square', f, dur: 0.14, vol: 0.06, lp: 3000 }));
+      [1047, 1319, 1568].forEach(f => osc({ t: t + 0.4, type: 'square', f, dur: 0.8, vol: 0.045, a: 0.02, lp: 3000, vib: [6, 8], rev: 0.3 }));
+      bell(t + 0.4, 3136, 1.0, 0.07, 0.5);
+      [[262, 0, 0.18], [392, 0.2, 0.18], [523, 0.4, 0.6]].forEach(([f, d, du]) => osc({ t: t + d, type: 'triangle', f, dur: du, vol: 0.16 }));
+      twinkles(t + 0.5, 5, 0.6, 0.04);
+    }],
   };
+
+  // batida de coração (vida baixa): "tum-tum" grave e abafado
+  function heartbeat(t) {
+    R = 1;
+    osc({ t, f: 70, f2: 44, glide: 0.1, dur: 0.16, vol: 0.28, a: 0.004, lp: 300 });
+    noise({ t, dur: 0.05, vol: 0.06, ft: 'lowpass', f: 250 });
+    osc({ t: t + 0.17, f: 62, f2: 40, glide: 0.1, dur: 0.14, vol: 0.2, a: 0.004, lp: 260 });
+  }
   const lastAt = {};
 
   const A = {
@@ -230,6 +349,7 @@
         unlocked = true;
         if (window.Game && Game.settings) A.applySettings(Game.settings); else applyVolumes();
         if (pendingSong) { const s = pendingSong; pendingSong = null; A.play(s); }
+        if (hb.on) hbStart();
       } catch (e) {}
     },
     // completa campos novos nas configurações (saves antigos) e aplica
@@ -283,13 +403,19 @@
   const SONGS = window.SONGS = {};
   let current = null, pendingSong = null, timer = null;
   let once = null; // {gain, end}
-  function scheduleStep(song, tracks, i, t, step, dest, loop) {
+  // música em loop: estado guardado para pausar/retomar sem perder o lugar
+  let loop = null; // {name, song, tracks, len, i, next, step, int}
+  let targetInt = 0; // intensidade pedida (0 normal, 1 intensa); aplicada no início do compasso
+  const LOOK = 0.3, SLACK = 0.03;
+  function scheduleStep(song, tracks, i, t, step, dest, loopOn, hi) {
     for (const tr of tracks) {
+      if (tr.hi && !hi) continue;  // camada intensa só com intensidade 1
+      if (tr.lo && hi) continue;   // camada calma some na intensa
       const L = tr.notes.length;
-      if (!loop && i >= L) continue;
+      if (!loopOn && i >= L) continue;
       const n = tr.notes[i % L];
       if (n && n !== '-' && n !== '.') {
-        let d = 1; while ((loop || i + d < L) && tr.notes[(i + d) % L] === '-' && d < 16) d++;
+        let d = 1; while ((loopOn || i + d < L) && tr.notes[(i + d) % L] === '-' && d < 16) d++;
         const f = freq(n) * Math.pow(2, tr.oct);
         if (f) {
           const o = ac.createOscillator(), g = ac.createGain();
@@ -303,8 +429,9 @@
         }
       }
     }
-    if (song.drums && (loop || i < song.drums.length)) {
-      const dch = song.drums[i % song.drums.length];
+    const drums = (hi && song.drumsHi) || song.drums;
+    if (drums && (loopOn || i < drums.length)) {
+      const dch = drums[i % drums.length];
       if (dch === 'k') A._kick(t, dest); else if (dch === 's') A._snare(t, dest); else if (dch === 'h') A._hat(t, dest);
     }
   }
@@ -314,38 +441,85 @@
     o.gain.gain.setTargetAtTime(0.0001, ac.currentTime, sec / 3);
     setTimeout(() => { try { o.gain.disconnect(); } catch (e) {} }, sec * 1000 + 200);
   }
+  function loopTick() {
+    if (!loop || !ac) return;
+    const L = loop;
+    // após segundo plano ou travada: nunca agenda no passado (evita o amontoado de notas)
+    L.next = Math.max(L.next, ac.currentTime + SLACK);
+    let guard = 0;
+    while (L.next < ac.currentTime + LOOK && guard++ < 64) {
+      if (L.i % 8 === 0 && L.int !== targetInt) {
+        L.int = targetInt;
+        L.step = 60 / ((L.int && L.song.bpmHi) || L.song.bpm) / 2;
+        if (L.int) A._noiseAt(L.next, 0.7, 0.18, 3000); // prato marcando a virada
+      }
+      scheduleStep(L.song, L.tracks, L.i, L.next, L.step, musicGain, true, L.int);
+      L.i = (L.i + 1) % L.len; L.next += L.step;
+    }
+  }
+  function startLoopTimer() { if (!timer && loop) { timer = setInterval(loopTick, 60); loopTick(); } }
   A.play = function (name) {
     if (current === name) return;
     if (!ac) { pendingSong = name; return; }
-    this.stopMusic(); fadeOnce(0.4); current = name;
+    this.stopMusic(); fadeOnce(0.4); current = name; targetInt = 0;
     const song = SONGS[name]; if (!song || !this.musicOn) return;
-    const tracks = song.tracks.map(t => ({ notes: parse(t.n), type: t.type, vol: t.vol, oct: t.oct || 0 }));
+    const tracks = song.tracks.map(t => ({ notes: parse(t.n), type: t.type, vol: t.vol, oct: t.oct || 0, hi: !!t.hi, lo: !!t.lo }));
     const len = Math.max(...tracks.map(t => t.notes.length));
     const step = 60 / song.bpm / 2;
     if (song.once) {
       // agenda tudo de uma vez num ganho próprio; termina sozinha
       const g = ac.createGain(); g.connect(musicGain);
       const t0 = ac.currentTime + 0.08;
-      for (let i = 0; i < len; i++) scheduleStep(song, tracks, i, t0 + i * step, step, g, false);
+      for (let i = 0; i < len; i++) scheduleStep(song, tracks, i, t0 + i * step, step, g, false, 0);
       once = { gain: g, end: t0 + len * step };
       setTimeout(() => { if (current === name) current = null; }, (len * step + 0.2) * 1000);
       return;
     }
-    let i = 0, next = ac.currentTime + 0.1;
-    const schedule = () => {
-      while (next < ac.currentTime + 0.3) {
-        scheduleStep(song, tracks, i, next, step, musicGain, true);
-        i = (i + 1) % len; next += step;
-      }
-    };
-    schedule(); timer = setInterval(schedule, 60);
+    loop = { name, song, tracks, len, i: 0, next: ac.currentTime + 0.1, step, int: 0 };
+    if (!document.hidden) startLoopTimer();
   };
+  // 0 = normal, 1 = intensa (chefe com pouca vida). Troca no próximo compasso, sem cortar.
+  A.setIntensity = function (v) { targetInt = v ? 1 : 0; };
+  A.getIntensity = () => (loop ? loop.int : 0);
+
+  // ---------- Vida baixa: batida de coração em loop ----------
+  const hb = { on: false, next: 0, timer: null, period: 0.82 };
+  function hbTick() {
+    if (!hb.on || !ac) return;
+    hb.next = Math.max(hb.next, ac.currentTime + SLACK);
+    while (hb.next < ac.currentTime + LOOK) {
+      if (A.sfxOn && vol.sfx > 0) { try { heartbeat(hb.next); } catch (e) {} }
+      hb.next += hb.period;
+    }
+  }
+  function hbStart() { if (hb.on && ac && !hb.timer && !document.hidden) { hb.next = ac.currentTime + 0.05; hb.timer = setInterval(hbTick, 80); hbTick(); } }
+  function hbStop() { if (hb.timer) clearInterval(hb.timer); hb.timer = null; }
+  A.lowHp = function (on) {
+    on = !!on;
+    if (on === hb.on) return;
+    hb.on = on;
+    if (on) hbStart(); else hbStop();
+  };
+  A._hbStart = hbStart;
+
+  // ---------- Segundo plano: pausa ao esconder, retoma ao voltar ----------
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    if (document.hidden) {
+      if (timer) clearInterval(timer); timer = null;
+      hbStop();
+      try { ac.suspend(); } catch (e) {}
+    } else {
+      const go = () => { startLoopTimer(); hbStart(); };
+      try { const pr = ac.resume(); if (pr && pr.then) pr.then(go, go); else go(); } catch (e) { go(); }
+    }
+  });
   A._kick = (t, dest = musicGain) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.16); };
   A._noiseAt = (t, dur, v, hp, dest = musicGain) => { const s = ac.createBufferSource(); s.buffer = noiseBuf; const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(f); f.connect(g); g.connect(dest); s.start(t, Math.random() * 1.5, dur + 0.02); };
   A._snare = (t, dest) => A._noiseAt(t, 0.12, 0.35, 1200, dest);
   A._hat = (t, dest) => A._noiseAt(t, 0.04, 0.15, 6000, dest);
   A.stopMusic = function () {
-    if (timer) clearInterval(timer); timer = null; current = null;
+    if (timer) clearInterval(timer); timer = null; current = null; loop = null; targetInt = 0;
     // música de uma vez só: deixa terminar se falta pouco, senão abaixa rápido
     if (once && ac && once.end - ac.currentTime > 2) fadeOnce(0.25);
   };
