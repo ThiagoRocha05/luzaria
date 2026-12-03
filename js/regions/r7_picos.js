@@ -195,7 +195,7 @@
         '##########,,,###########',
       ],
       at: { '19,1': { loot: () => Data.makeEquip('arma', 'cristal', { type: 'machado', rarity: 3, elem: 'fogo', perk: 'crit', name: 'Machado Lareira' }) } },
-      enemies: [{ type: 'golem_gelo', x: 14, y: 8 }, { type: 'morcego_neve', x: 18, y: 4 }, { type: 'raposa_gelo', x: 4, y: 7 }],
+      enemies: [{ type: 'golem_gelo', x: 14, y: 8 }, { type: 'morcego_neve', x: 18, y: 4 }, { type: 'raposa_gelo', x: 4, y: 7 }, { type: 'ourico_neve', x: 2, y: 4, lvl: 33 }],
       npcs: [
         { id: 'ieti', ...ieti, x: 8, y: 2, if: P => !P.flags.ieti_corajoso, talk: async G => ietiTalk(G) },
         { id: 'ieti_feliz', ...ieti, x: 12, y: 7, if: P => P.flags.ieti_corajoso, talk: async G => {
@@ -232,7 +232,7 @@
         '##########,,,###########',
       ],
       at: { '15,2': { loot: () => Data.makeEquip('braceletes', 'cristal', { rarity: 3, elem: 'agua', name: 'Braceletes Aurora' }) } },
-      enemies: [{ type: 'pinguim_patinador', x: 6, y: 9, lvl: 33 }, { type: 'golem_gelo', x: 20, y: 3 }, { type: 'raposa_gelo', x: 4, y: 10, lvl: 34 }],
+      enemies: [{ type: 'pinguim_patinador', x: 6, y: 9, lvl: 33 }, { type: 'golem_gelo', x: 20, y: 3 }, { type: 'raposa_gelo', x: 4, y: 10, lvl: 34 }, { type: 'ourico_neve', x: 5, y: 5, lvl: 34 }],
       npcs: [
         { id: 'morc_preso', ...morc, x: 21, y: 9, if: P => !P.flags.morcego_visto, talk: async G => morcegoPreso(G) },
       ],
@@ -280,7 +280,7 @@
         '5,3': { loot: () => Data.makeEquip('peitoral', 'cristal', { rarity: 3, perk: 'star', name: 'Casaco Estrela-Polar' }) },
         '11,8': { loot: () => Data.makeEquip('arma', 'cristal', { type: 'lanca', rarity: 3, elem: 'planta', perk: 'xp', name: 'Lança Pinheiro' }) },
       },
-      enemies: [{ type: 'morcego_neve', x: 15, y: 3, lvl: 34 }, { type: 'raposa_gelo', x: 21, y: 4 }],
+      enemies: [{ type: 'morcego_neve', x: 15, y: 3, lvl: 34 }, { type: 'raposa_gelo', x: 21, y: 4 }, { type: 'foquinha', x: 10, y: 2, lvl: 33 }],
       onEnter: async G => {
         if (G.flag('eco_visto')) return;
         G.set('eco_visto');
@@ -307,7 +307,7 @@
         '########################',
       ],
       at: { '15,1': { loot: () => Data.makeEquip('botas', 'ouro', { rarity: 3, perk: 'lucky', name: 'Botas Pé-de-Coelho' }) } },
-      enemies: [{ type: 'golem_gelo', x: 19, y: 3, lvl: 35 }, { type: 'pinguim_patinador', x: 4, y: 9, lvl: 34 }, { type: 'morcego_neve', x: 6, y: 3, lvl: 34 }],
+      enemies: [{ type: 'golem_gelo', x: 19, y: 3, lvl: 35 }, { type: 'pinguim_patinador', x: 4, y: 9, lvl: 34 }, { type: 'morcego_neve', x: 6, y: 3, lvl: 34 }, { type: 'ourico_neve', x: 15, y: 6, lvl: 34 }],
       triggers: [{ x: 11, y: 5, w: 1, h: 3, if: P => !P.flags.avalanche, run: async G => { await avalanche(G); } }],
       onEnter: async G => { if (G.flag('avalanche')) open(G, [[15, 2]], '.'); },
       hint: 'A neve lá em cima parece pesada... Pisa de leve!',
@@ -333,7 +333,7 @@
       exits: { e: 'grutas:0,0' },
       at: { '9,3': { lit: true }, '13,3': { lit: true }, '15,4': { text: 'Rio Congelado. Gelo fino! Só com botas especiais.' } },
       warps: [{ x: 11, y: 2, to: 'geleira:0,0', tx: 11, ty: 11, dir: 'up' }],
-      enemies: [{ type: 'raposa_gelo', x: 5, y: 9, lvl: 35 }, { type: 'golem_gelo', x: 14, y: 9, lvl: 35 }, { type: 'morcego_neve', x: 7, y: 4, lvl: 35 }],
+      enemies: [{ type: 'raposa_gelo', x: 5, y: 9, lvl: 35 }, { type: 'golem_gelo', x: 14, y: 9, lvl: 35 }, { type: 'morcego_neve', x: 7, y: 4, lvl: 35 }, { type: 'ourico_neve', x: 2, y: 6, lvl: 35 }],
       npcs: [
         { id: 'chuv_canta', ...chuv, x: 17, y: 10, if: P => P.flags.avalanche && !P.flags.chuv_canta },
         { id: 'embreve_grutas', name: 'Toupeira Mineira', sprite: 'toupeira', x: 22, y: 6, if: () => !(window.SCREENS && SCREENS['grutas:0,0']), talk: async G => {
@@ -380,7 +380,7 @@
         '###########,############',
       ],
       warps: [{ x: 11, y: 12, to: 'picos:4,0', tx: 11, ty: 3, dir: 'down' }],
-      enemies: [{ type: 'golem_gelo', x: 6, y: 10, lvl: 35 }, { type: 'morcego_neve', x: 17, y: 2, lvl: 35 }, { type: 'pinguim_patinador', x: 19, y: 10, lvl: 35 }],
+      enemies: [{ type: 'golem_gelo', x: 6, y: 10, lvl: 35 }, { type: 'morcego_neve', x: 17, y: 2, lvl: 35 }, { type: 'pinguim_patinador', x: 19, y: 10, lvl: 35 }, { type: 'foquinha', x: 6, y: 5, lvl: 35 }],
       onEnter: async G => {
         if (G.flag('geleira_entrou')) return;
         G.set('geleira_entrou');
@@ -434,7 +434,7 @@
         '###########,############',
       ],
       at: { '13,1': { loot: () => Data.makeEquip('elmo', 'cristal', { rarity: 3, elem: 'fogo', perk: 'star', name: 'Elmo Lareira' }) } },
-      enemies: [{ type: 'raposa_gelo', x: 5, y: 4, lvl: 35 }, { type: 'golem_gelo', x: 17, y: 9, lvl: 36 }],
+      enemies: [{ type: 'raposa_gelo', x: 5, y: 4, lvl: 35 }, { type: 'golem_gelo', x: 17, y: 9, lvl: 36 }, { type: 'foquinha', x: 15, y: 5, lvl: 35 }],
       npcs: [
         { id: 'morc_amigo', ...morc, x: 8, y: 6, if: P => P.flags.morcego_amigo && !P.flags.morc_presente, talk: async G => {
           await G.say(morc.name, 'Ii-ii! Lembra de mim? A asinha sarou!', morc);
@@ -464,7 +464,7 @@
         '########################',
       ],
       at: { '14,7': { text: 'Acenda as 4 tochas bem rápido, antes que o vento frio apague!' } },
-      enemies: [{ type: 'morcego_neve', x: 12, y: 9, lvl: 36 }, { type: 'pinguim_patinador', x: 18, y: 5, lvl: 35 }],
+      enemies: [{ type: 'morcego_neve', x: 12, y: 9, lvl: 36 }, { type: 'pinguim_patinador', x: 18, y: 5, lvl: 35 }, { type: 'foquinha', x: 2, y: 5, lvl: 35 }],
       puzzle: (G, w) => litAll(w),
       onUpdate: (G, w) => {
         if (G.flag('solved:geleira:1,-1')) return;

@@ -75,7 +75,7 @@
         'TTTTTTTTTTT,,TTTTTTTTTTT',
       ],
       at: { '2,7': { loot: () => Data.makeEquip('escudo', 'ouro', { rarity: 3, elem: 'planta', name: 'Escudo da Raiz Antiga' }) } },
-      enemies: [{ type: 'lobo_folha', x: 19, y: 9, lvl: 6 }, { type: 'corujinha', x: 4, y: 2, lvl: 6 }, { type: 'lobo_folha', x: 18, y: 3, lvl: 7 }],
+      enemies: [{ type: 'lobo_folha', x: 19, y: 9, lvl: 6 }, { type: 'corujinha', x: 4, y: 2, lvl: 6 }, { type: 'lobo_folha', x: 18, y: 3, lvl: 7 }, { type: 'esquilo_bolota', x: 21, y: 6, lvl: 6 }],
       npcs: [
         { id: 'raposa2', ...raposa, x: 15, y: 4, if: P => P.flags.raposa_amiga && !P.flags.raposa_r2, talk: async G => {
           await G.say(raposa.name, '{name}! Lembra de mim? A da maçã!', raposa);
@@ -284,7 +284,7 @@
         '15,4': { text: 'Pedras nas placas abrem a toca. Errou? Segure B.' },
         '19,1': { loot: 'pena' }, '21,1': { item: 'livro' },
       },
-      enemies: [{ type: 'corujinha', x: 7, y: 9, lvl: 8 }, { type: 'sapo_bolha', x: 18, y: 9, lvl: 8 }],
+      enemies: [{ type: 'corujinha', x: 7, y: 9, lvl: 8 }, { type: 'sapo_bolha', x: 18, y: 9, lvl: 8 }, { type: 'esquilo_bolota', x: 9, y: 4, lvl: 8 }],
       puzzle: (G, w) => { const p = w.ents.filter(e => e.kind === 'plate'); return p.length > 0 && p.every(e => e.pressed); },
       onEnter: async G => { if (G.flag('solved:floresta:1,-2')) open(G, [[20, 3]]); },
       onSolve: async G => {
@@ -313,7 +313,7 @@
         'TTTTTTTTTTT,,T~~~TTTTTTT',
       ],
       at: { '20,2': { loot: 'equip+' } },
-      enemies: [{ type: 'lobo_folha', x: 5, y: 2, lvl: 8 }, { type: 'sapo_bolha', x: 4, y: 9, lvl: 8 }, { type: 'corujinha', x: 19, y: 9, lvl: 9 }],
+      enemies: [{ type: 'lobo_folha', x: 5, y: 2, lvl: 8 }, { type: 'sapo_bolha', x: 4, y: 9, lvl: 8 }, { type: 'corujinha', x: 19, y: 9, lvl: 9 }, { type: 'toco_vivo', x: 7, y: 5, lvl: 8 }],
       onEnter: async G => { if (G.flag('chuvisca_r2')) open(G, [[13, 5]], '.'), open(G, [[14, 6], [15, 6], [16, 6]], '='); },
       triggers: [{ x: 8, y: 5, w: 3, h: 3, once: 'chuvisca_r2', run: async G => {
         await G.pipoca('Um rio! E não tem ponte... e agora?');
@@ -360,7 +360,7 @@
         'TTTTTTTTTTTTTTTTTTTTTTTT',
       ],
       at: { '2,1': { loot: () => Data.makeEquip('arma', 'ouro', { type: 'martelo', rarity: 3, elem: 'fogo', name: 'Martelo Brasinha' }) }, '22,1': { item: 'coracao' }, '2,9': { item: 'livro' }, '21,9': { item: 'cristal' } },
-      enemies: [{ type: 'sapo_bolha', x: 13, y: 8, lvl: 9 }, { type: 'planta_mordida', x: 17, y: 8, lvl: 9 }, { type: 'lobo_folha', x: 8, y: 10, lvl: 9 }],
+      enemies: [{ type: 'sapo_bolha', x: 13, y: 8, lvl: 9 }, { type: 'planta_mordida', x: 17, y: 8, lvl: 9 }, { type: 'lobo_folha', x: 8, y: 10, lvl: 9 }, { type: 'toco_vivo', x: 8, y: 3, lvl: 9 }],
       hint: 'Aquele buraco entre as árvores... dá para pular!',
     },
 
@@ -385,7 +385,7 @@
       exits: { e: 'pantano:0,0' },
       at: { '11,4': { text: 'Norte: Toca das Raízes. Leste: Pântano das Lanternas.' }, '16,8': { item: 'cristal' }, '4,4': { lit: true }, '6,4': { lit: true } },
       warps: [{ x: 5, y: 2, to: 'raizes:0,0', tx: 11, ty: 11, dir: 'up' }],
-      enemies: [{ type: 'planta_mordida', x: 14, y: 9, lvl: 10 }, { type: 'lobo_folha', x: 14, y: 2, lvl: 10 }, { type: 'corujinha', x: 5, y: 9, lvl: 10 }],
+      enemies: [{ type: 'planta_mordida', x: 14, y: 9, lvl: 10 }, { type: 'lobo_folha', x: 14, y: 2, lvl: 10 }, { type: 'corujinha', x: 5, y: 9, lvl: 10 }, { type: 'toco_vivo', x: 7, y: 6, lvl: 10 }],
       npcs: [
         { id: 'guarda', name: 'Guarda Tatu', sprite: 'ferreiro_tatu', x: 22, y: 6, if: P => !window.SCREENS['pantano:0,0'], talk: async G => {
           await G.say('Guarda Tatu', 'Em breve: Pântano das Lanternas!', { sprite: 'ferreiro_tatu' });
@@ -426,7 +426,7 @@
       ],
       at: { '4,8': { text: 'Toca das Raízes. Leste: pedras. Norte: o Lobo Alfa.' } },
       warps: [{ x: 11, y: 12, to: 'floresta:3,-1', tx: 5, ty: 4, dir: 'down' }],
-      enemies: [{ type: 'lobo_folha', x: 5, y: 10, lvl: 10 }, { type: 'planta_mordida', x: 18, y: 3, lvl: 10 }, { type: 'sapo_bolha', x: 17, y: 10, lvl: 10 }],
+      enemies: [{ type: 'lobo_folha', x: 5, y: 10, lvl: 10 }, { type: 'planta_mordida', x: 18, y: 3, lvl: 10 }, { type: 'sapo_bolha', x: 17, y: 10, lvl: 10 }, { type: 'toco_vivo', x: 2, y: 5, lvl: 10 }],
       onEnter: async G => {
         if (G.flag('raizes_entrou')) return;
         G.set('raizes_entrou');
@@ -457,7 +457,7 @@
         '8,11': { text: 'Três pedras, três placas. Errou? Segure B.' },
         '21,6': { loot: 'chave' },
       },
-      enemies: [{ type: 'corujinha', x: 3, y: 9, lvl: 10 }, { type: 'lobo_folha', x: 14, y: 10, lvl: 10 }],
+      enemies: [{ type: 'corujinha', x: 3, y: 9, lvl: 10 }, { type: 'lobo_folha', x: 14, y: 10, lvl: 10 }, { type: 'esquilo_bolota', x: 13, y: 3, lvl: 10 }],
       puzzle: (G, w) => { const p = w.ents.filter(e => e.kind === 'plate'); return p.length > 0 && p.every(e => e.pressed); },
       onEnter: async G => { if (G.flag('solved:raizes:1,0')) open(G, [[18, 6]]); },
       onSolve: async G => { G.shake(5); open(G, [[18, 6]]); sparkle(18, 6); await G.pipoca('A pedra rolou! Tem um baú ali dentro!'); },
@@ -523,7 +523,7 @@
         '########################',
       ],
       at: { '12,1': { big: true, loot: 'chave_grande' }, '4,9': { text: 'Ligue só as alavancas que têm flores.' } },
-      enemies: [{ type: 'planta_mordida', x: 4, y: 11, lvl: 11 }, { type: 'sapo_bolha', x: 18, y: 11, lvl: 10 }],
+      enemies: [{ type: 'planta_mordida', x: 4, y: 11, lvl: 11 }, { type: 'sapo_bolha', x: 18, y: 11, lvl: 10 }, { type: 'esquilo_bolota', x: 17, y: 4, lvl: 10 }],
       puzzle: (G, w) => {
         const want = { 5: false, 9: true, 13: false, 17: true };
         const L = w.ents.filter(e => e.kind === 'lever');

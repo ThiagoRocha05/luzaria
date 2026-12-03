@@ -183,7 +183,7 @@
         'TTTTTTTTTTTTTTTTTTTTTTTT',
       ],
       at: { '19,2': { loot: () => Data.makeEquip('arma', 'bronze', { type: 'machado', rarity: 2, elem: 'fogo' }) } },
-      enemies: [{ type: 'gosminha', x: 6, y: 2 }, { type: 'gosminha', x: 9, y: 9 }, { type: 'coelho_espinho', x: 20, y: 8 }, { type: 'gosminha', x: 13, y: 4 }],
+      enemies: [{ type: 'gosminha', x: 6, y: 2 }, { type: 'gosminha', x: 9, y: 9 }, { type: 'coelho_espinho', x: 20, y: 8 }, { type: 'bolinha_la', x: 13, y: 4 }],
       npcs: [chick('chick1', 7, 3), chick('chick2', 22, 10)],
       hint: 'Aquele baú está cercado. Com botas de pular a gente chega lá!',
     },
@@ -207,7 +207,7 @@
         'TTTTTTTTTTT,,TTTTTTTTTTT',
       ],
       at: { '14,2': { loot: () => Data.makeEquip('escudo', 'prata', { rarity: 3, elem: 'planta' }) } },
-      enemies: [{ type: 'cogumelo_soneca', x: 5, y: 3 }, { type: 'besouro_casco', x: 19, y: 8 }, { type: 'gosminha', x: 13, y: 7 }],
+      enemies: [{ type: 'cogumelo_soneca', x: 5, y: 3 }, { type: 'besouro_casco', x: 19, y: 8 }, { type: 'minhoca_tatu', x: 13, y: 7, lvl: 2 }, { type: 'bolinha_la', x: 7, y: 6, lvl: 1 }],
       npcs: [
         chick('chick3', 3, 1), chick('chick4', 22, 4),
         { id: 'raposa', name: 'Raposinha', sprite: 'raposa', x: 12, y: 6, if: P => !P.flags.raposa_feita, talk: async (G, n) => {
@@ -252,7 +252,7 @@
         '12,4': { text: 'Pise nas flores na ordem: amarela, rosa e roxa.' },
         '5,10': { item: 'cristal' },
       },
-      enemies: [{ type: 'coelho_espinho', x: 17, y: 10, lvl: 3 }, { type: 'besouro_casco', x: 8, y: 2, lvl: 3 }],
+      enemies: [{ type: 'coelho_espinho', x: 17, y: 10, lvl: 3 }, { type: 'besouro_casco', x: 8, y: 2, lvl: 3 }, { type: 'minhoca_tatu', x: 4, y: 5, lvl: 3 }, { type: 'bolinha_la', x: 15, y: 5, lvl: 2 }],
       npcs: [chick('chick5', 22, 1)],
       puzzle: (G, w) => {
         const want = ['amarela', 'rosa', 'roxa'];
@@ -347,7 +347,7 @@
         'TTTTTTTTTTT,,TTTTTTTTTTT',
       ],
       exits: { n: 'floresta:0,0' },
-      enemies: [{ type: 'coelho_espinho', x: 5, y: 3, lvl: 4 }, { type: 'cogumelo_soneca', x: 18, y: 3, lvl: 4 }, { type: 'besouro_casco', x: 6, y: 9, lvl: 5 }],
+      enemies: [{ type: 'coelho_espinho', x: 5, y: 3, lvl: 4 }, { type: 'cogumelo_soneca', x: 18, y: 3, lvl: 4 }, { type: 'besouro_casco', x: 6, y: 9, lvl: 5 }, { type: 'minhoca_tatu', x: 8, y: 6, lvl: 4 }],
     },
   });
 })();

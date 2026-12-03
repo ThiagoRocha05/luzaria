@@ -179,7 +179,7 @@
         'TTTTTTTTTTTTTTTTTTTTTTTT',
       ],
       at: { '19,2': { loot: 'equip+' }, '9,10': { item: 'cristal' } },
-      enemies: [{ type: 'vagalume_bravo', x: 5, y: 9 }, { type: 'sapo_lama', x: 19, y: 8 }, { type: 'cobrinha_cipo', x: 4, y: 2, lvl: 13 }],
+      enemies: [{ type: 'vagalume_bravo', x: 5, y: 9 }, { type: 'sapo_lama', x: 19, y: 8 }, { type: 'cobrinha_cipo', x: 4, y: 2, lvl: 13 }, { type: 'caramujo_musgo', x: 11, y: 3, lvl: 12 }],
       triggers: [{ x: 0, y: 4, w: 3, h: 5, once: 'pantano_entrou', run: async G => {
         await G.pipoca('Que névoa! E que cheirinho de lama... Atchim!');
         await G.pipoca('Olha os vagalumes! Mas por que estão tão tristes?');
@@ -326,7 +326,7 @@
         '13,6': { text: 'Lírios na ordem do arco-íris: vermelho, amarelo, verde, azul.' },
         '12,2': { item: 'lanterna', flag: 'lant1' },
       },
-      enemies: [{ type: 'cobrinha_cipo', x: 7, y: 10 }, { type: 'vagalume_bravo', x: 16, y: 9, lvl: 13 }],
+      enemies: [{ type: 'cobrinha_cipo', x: 7, y: 10 }, { type: 'vagalume_bravo', x: 16, y: 9, lvl: 13 }, { type: 'libelula', x: 3, y: 7, lvl: 14 }],
       puzzle: (G, w) => {
         const want = ['vermelho', 'amarelo', 'verde', 'azul'];
         const o = w.pressOrder;
@@ -413,7 +413,7 @@
       ],
       at: { '13,5': { text: 'Toca do Bocejo. Shhh! Jacaré dormindo.' }, '19,10': { item: 'cristal' } },
       warps: [{ x: 11, y: 2, to: 'toca:0,0', tx: 11, ty: 10, dir: 'up' }],
-      enemies: [{ type: 'lanterninha', x: 5, y: 9, lvl: 15 }, { type: 'sapo_lama', x: 18, y: 8, lvl: 15 }, { type: 'cobrinha_cipo', x: 6, y: 11, lvl: 15 }],
+      enemies: [{ type: 'lanterninha', x: 5, y: 9, lvl: 15 }, { type: 'sapo_lama', x: 18, y: 8, lvl: 15 }, { type: 'cobrinha_cipo', x: 6, y: 11, lvl: 15 }, { type: 'caramujo_musgo', x: 8, y: 6, lvl: 15 }],
       npcs: [faisca('faisca3', 22, 11)],
       triggers: [{ x: 9, y: 5, w: 5, h: 1, if: P => !P.flags.lanternas_ok, run: async G => {
         if (G.world.hintShown.toca_ponte) return; G.world.hintShown.toca_ponte = true;
@@ -449,7 +449,7 @@
       ],
       exits: { e: 'costa:0,0' },
       at: { '4,4': { text: 'Leste: Costa das Conchas. Cuidado com a maré!' }, '18,9': { loot: 'equip' } },
-      enemies: [{ type: 'vagalume_bravo', x: 4, y: 9, lvl: 15 }, { type: 'sapo_lama', x: 20, y: 10, lvl: 16 }],
+      enemies: [{ type: 'vagalume_bravo', x: 4, y: 9, lvl: 15 }, { type: 'sapo_lama', x: 20, y: 10, lvl: 16 }, { type: 'libelula', x: 19, y: 3, lvl: 16 }],
       npcs: [
         { id: 'pescador_ze', name: 'Seu Zé Garça', look: { skin: 3, hairColor: 4, cloth: 1, hair: 'curtinho' }, x: 22, y: 6, if: P => !P.flags.pedra3 || !window.SCREENS || !SCREENS['costa:0,0'], talk: async G => {
           const look = { skin: 3, hairColor: 4, cloth: 1, hair: 'curtinho' };
@@ -482,7 +482,7 @@
       ],
       at: { '3,2': { lit: true }, '20,2': { lit: true }, '3,10': { lit: true }, '20,10': { lit: true } },
       warps: [{ x: 11, y: 11, to: 'pantano:2,0', tx: 11, ty: 3, dir: 'down' }, { x: 12, y: 11, to: 'pantano:2,0', tx: 11, ty: 3, dir: 'down' }],
-      enemies: [{ type: 'sapo_lama', x: 5, y: 4, lvl: 15 }, { type: 'lanterninha', x: 17, y: 9, lvl: 15 }],
+      enemies: [{ type: 'sapo_lama', x: 5, y: 4, lvl: 15 }, { type: 'lanterninha', x: 17, y: 9, lvl: 15 }, { type: 'caramujo_musgo', x: 15, y: 4, lvl: 15 }],
       onEnter: async G => {
         if (G.flag('toca_vista')) return; G.set('toca_vista');
         await G.pipoca('Shhh... estou ouvindo um ronco lá no fundo.');
@@ -509,7 +509,7 @@
         '########################',
       ],
       at: { '1,1': { lit: true }, '7,2': { lit: true }, '3,9': { lit: true }, '21,1': { lit: true }, '21,9': { lit: true }, '19,3': { loot: 'chave' }, '19,6': { item: 'cristal' } },
-      enemies: [{ type: 'vagalume_bravo', x: 4, y: 10, lvl: 15 }, { type: 'lanterninha', x: 20, y: 10, lvl: 15 }],
+      enemies: [{ type: 'vagalume_bravo', x: 4, y: 10, lvl: 15 }, { type: 'lanterninha', x: 20, y: 10, lvl: 15 }, { type: 'caramujo_musgo', x: 4, y: 5, lvl: 15 }],
       puzzle: (G, w) => { const p = w.ents.filter(e => e.kind === 'plate'); return p.length > 0 && p.every(e => e.pressed); },
       onEnter: async G => { if (G.flag('solved:toca:1,0')) { G.world.map[6][14] = '='; G.world.map[6][15] = '='; G.world.redrawTile(0, 0); } },
       onSolve: async G => {
@@ -539,7 +539,7 @@
         '###########,,###########',
       ],
       at: { '4,4': { lit: true }, '19,4': { lit: true }, '4,8': { lit: true }, '19,8': { lit: true }, '1,1': { loot: () => 'cristal' } },
-      enemies: [{ type: 'cobrinha_cipo', x: 6, y: 9, lvl: 15 }, { type: 'lanterninha', x: 17, y: 3, lvl: 15 }],
+      enemies: [{ type: 'cobrinha_cipo', x: 6, y: 9, lvl: 15 }, { type: 'lanterninha', x: 17, y: 3, lvl: 15 }, { type: 'libelula', x: 7, y: 5, lvl: 15 }],
       hint: 'A porta da esquerda está trancada. A chave abre ela!',
     },
     // Subchefe
@@ -592,7 +592,7 @@
         '###########,############',
       ],
       at: { '4,4': { lit: true }, '9,4': { lit: false }, '14,4': { lit: true }, '19,4': { lit: true }, '5,8': { text: 'Alavanca para cima só onde a lanterna brilha.' }, '11,1': { big: true, loot: 'chave_grande' } },
-      enemies: [{ type: 'vagalume_bravo', x: 7, y: 10, lvl: 16 }, { type: 'lanterninha', x: 17, y: 9, lvl: 16 }],
+      enemies: [{ type: 'vagalume_bravo', x: 7, y: 10, lvl: 16 }, { type: 'lanterninha', x: 17, y: 9, lvl: 16 }, { type: 'libelula', x: 21, y: 5, lvl: 16 }],
       puzzle: (G, w) => {
         const lev = w.ents.filter(e => e.kind === 'lever'), tor = w.ents.filter(e => e.kind === 'torch');
         return lev.every(l => { const t = tor.find(t => t.x === l.x); return !!(t && t.lit) === !!l.on; });

@@ -285,7 +285,7 @@
         '16,2': { loot: () => Data.makeEquip('elmo', 'ouro', { rarity: 2, elem: 'fogo' }) },
         '12,10': { item: 'cristal' },
       },
-      enemies: [{ type: 'salamandra', x: 8, y: 9, lvl: 28 }, { type: 'morcego_fogo', x: 19, y: 4 }, { type: 'pedrinha_brasa', x: 4, y: 10, lvl: 29 }],
+      enemies: [{ type: 'salamandra', x: 8, y: 9, lvl: 28 }, { type: 'morcego_fogo', x: 19, y: 4 }, { type: 'pedrinha_brasa', x: 4, y: 10, lvl: 29 }, { type: 'bolha_lava', x: 7, y: 4, lvl: 29 }],
       npcs: [
         { id: 'tartaruguinha', ...tartaFilho, x: 20, y: 9, flip: true, if: P => !P.flags.tartaruga_amiga, talk: async G => {
           await G.say(tartaFilho.name, 'Socorro! Virei de barriga pra cima. Não consigo desvirar!', tartaFilho);
@@ -327,7 +327,7 @@
         '####,,,,################',
       ],
       at: { '3,9': { text: 'Comporta Antiga. Puxe a alavanca para desviar a lava.' } },
-      enemies: [{ type: 'salamandra', x: 5, y: 10, lvl: 29 }, { type: 'tartaruga_lava', x: 18, y: 3 }, { type: 'morcego_fogo', x: 19, y: 9, lvl: 30 }],
+      enemies: [{ type: 'salamandra', x: 5, y: 10, lvl: 29 }, { type: 'tartaruga_lava', x: 18, y: 3 }, { type: 'morcego_fogo', x: 19, y: 9, lvl: 30 }, { type: 'bolha_lava', x: 7, y: 4, lvl: 30 }],
       puzzle: (G, w) => w.ents.some(e => e.kind === 'lever' && e.on),
       onSolve: async G => { await rioDeLava(G); },
       onEnter: async G => {
@@ -361,7 +361,7 @@
         '18,4': { loot: () => Data.makeEquip('botas', 'cristal', { rarity: 3, perk: 'regen', name: 'Botas Casco-Quente' }) },
         '2,11': { item: 'coracao' },
       },
-      enemies: [{ type: 'tartaruga_lava', x: 4, y: 4, lvl: 30 }, { type: 'pedrinha_brasa', x: 15, y: 10, lvl: 30 }],
+      enemies: [{ type: 'tartaruga_lava', x: 4, y: 4, lvl: 30 }, { type: 'pedrinha_brasa', x: 15, y: 10, lvl: 30 }, { type: 'bolha_lava', x: 8, y: 5, lvl: 30 }],
       npcs: [
         brasa('brasa_c', 20, 10),
         { id: 'mae_tarta', ...tartaMae, x: 11, y: 5, talk: async G => {
@@ -406,7 +406,7 @@
       exits: { e: 'picos:0,0' },
       at: { '18,8': { text: 'Portão do Leste: acenda as 4 tochas da esquerda para a direita.' } },
       warps: [{ x: 10, y: 2, to: 'cratera:0,0', tx: 11, ty: 11, dir: 'up' }],
-      enemies: [{ type: 'salamandra', x: 4, y: 4, lvl: 30 }, { type: 'morcego_fogo', x: 15, y: 10, lvl: 30 }, { type: 'tartaruga_lava', x: 19, y: 10, lvl: 31 }],
+      enemies: [{ type: 'salamandra', x: 4, y: 4, lvl: 30 }, { type: 'morcego_fogo', x: 15, y: 10, lvl: 30 }, { type: 'tartaruga_lava', x: 19, y: 10, lvl: 31 }, { type: 'bolha_lava', x: 8, y: 6, lvl: 30 }],
       npcs: [
         { id: 'embreve_picos', name: 'Cabrita Montanhesa', look: { skin: 0, hairColor: 6, cloth: 4, hair: 'trancas' }, x: 23, y: 6, if: () => !(window.SCREENS && SCREENS['picos:0,0']), talk: async G => {
           await G.say('Cabrita Montanhesa', 'Brrr! Em breve: Picos Gelados! A trilha ainda está congelada.', { look: { skin: 0, hairColor: 6, cloth: 4, hair: 'trancas' } });
@@ -493,7 +493,7 @@
         '########################',
       ],
       at: { '13,1': { loot: 'chave' } },
-      enemies: [{ type: 'morcego_fogo', x: 21, y: 7, lvl: 30 }, { type: 'salamandra', x: 6, y: 9, lvl: 30 }],
+      enemies: [{ type: 'morcego_fogo', x: 21, y: 7, lvl: 30 }, { type: 'salamandra', x: 6, y: 9, lvl: 30 }, { type: 'pintinho_brasa', x: 17, y: 4, lvl: 30 }],
       puzzle: (G, w) => w.ents.filter(e => e.kind === 'plate').every(p => p.pressed),
       onSolve: async G => { G.sfx('puzzle'); G.shake(4); open(G, [[13, 2]]); embers(13, 2, 24); await G.pipoca('As três placas! A pedra do baú sumiu!'); },
       onEnter: async G => { if (G.flag('solved:cratera:1,0')) open(G, [[13, 2]]); },
@@ -521,7 +521,7 @@
         '19,9': { loot: () => 'pocao' },
         '12,3': { item: 'cristal' },
       },
-      enemies: [{ type: 'morcego_fogo', x: 15, y: 3, lvl: 31 }, { type: 'pedrinha_brasa', x: 5, y: 10, lvl: 31 }],
+      enemies: [{ type: 'morcego_fogo', x: 15, y: 3, lvl: 31 }, { type: 'pedrinha_brasa', x: 5, y: 10, lvl: 31 }, { type: 'pintinho_brasa', x: 18, y: 6, lvl: 31 }],
       puzzle: (G, w) => litAll(w),
       onSolve: async G => { G.sfx('puzzle'); G.shake(4); open(G, [[6, 3]]); embers(6, 3, 24); await G.pipoca('Luz! O cofre abriu! Fogo é muito útil!'); },
       onEnter: async G => { if (G.flag('solved:cratera:-1,0')) { setLit(G.world); open(G, [[6, 3]]); } },
@@ -545,7 +545,7 @@
         '###########,############',
       ],
       at: { '10,3': { item: 'cristal' } },
-      enemies: [{ type: 'salamandra', x: 5, y: 8, lvl: 31 }, { type: 'tartaruga_lava', x: 10, y: 4, lvl: 31 }],
+      enemies: [{ type: 'salamandra', x: 5, y: 8, lvl: 31 }, { type: 'tartaruga_lava', x: 10, y: 4, lvl: 31 }, { type: 'pintinho_brasa', x: 11, y: 9, lvl: 31 }],
       hint: 'A ponte leva para o leste. Cuidado para não olhar pra baixo!',
     },
     'cratera:1,-1': {
@@ -566,7 +566,7 @@
         '########################',
       ],
       at: { '12,8': { text: 'Verde, vermelha, verde, verde. Da esquerda para a direita.' } },
-      enemies: [{ type: 'pedrinha_brasa', x: 20, y: 8, lvl: 31 }, { type: 'morcego_fogo', x: 6, y: 9, lvl: 31 }],
+      enemies: [{ type: 'pedrinha_brasa', x: 20, y: 8, lvl: 31 }, { type: 'morcego_fogo', x: 6, y: 9, lvl: 31 }, { type: 'pintinho_brasa', x: 8, y: 5, lvl: 31 }],
       puzzle: (G, w) => {
         const want = [true, false, true, true];
         const lv = w.ents.filter(e => e.kind === 'lever').sort((a, b) => a.x - b.x);

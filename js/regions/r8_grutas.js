@@ -199,7 +199,7 @@
         '19,2': { loot: () => Data.makeEquip('escudo', 'cristal', { rarity: 2, elem: 'agua' }) },
         '21,9': { item: 'cristal' },
       },
-      enemies: [{ type: 'toupeira_cristal', x: 9, y: 9 }, { type: 'vagalume_azul', x: 17, y: 3 }, { type: 'aranha_cristal', x: 20, y: 10, lvl: 38 }],
+      enemies: [{ type: 'toupeira_cristal', x: 9, y: 9 }, { type: 'vagalume_azul', x: 17, y: 3 }, { type: 'aranha_cristal', x: 20, y: 10, lvl: 38 }, { type: 'cobra_quartzo', x: 5, y: 5, lvl: 38 }],
       onEnter: async G => {
         if (G.flag('grutas_entrou')) return;
         G.set('grutas_entrou');
@@ -380,7 +380,7 @@
         '9,2': { orient: '/' }, '19,2': { orient: '/' }, '12,10': { orient: '\\' }, '12,8': { orient: '\\' },
         '2,4': { text: 'Três raios, três cristais. Tire o que atrapalha e gire os espelhos. Alavanca: recomeçar.' },
       },
-      enemies: [{ type: 'vagalume_azul', x: 22, y: 2, lvl: 38 }, { type: 'aranha_cristal', x: 17, y: 11, lvl: 39 }],
+      enemies: [{ type: 'vagalume_azul', x: 22, y: 2, lvl: 38 }, { type: 'aranha_cristal', x: 17, y: 11, lvl: 39 }, { type: 'cogumelo_luz', x: 16, y: 6, lvl: 38 }],
       npcs: [vagalume('vaga_a', 22, 11, 'Pisc-pisc! Tava escuro e eu me perdi. Obrigado!')],
       puzzle: (G, w) => {
         if (resetLever(w, 'Espelhos e pedras voltaram pro lugar. De novo!')) return false;
@@ -460,7 +460,7 @@
         '4,4': { item: 'coracao' },
         '19,4': { loot: () => Data.makeEquip('peitoral', 'sol', { rarity: 3, elem: 'agua', perk: 'thorns', name: 'Couraça Geodo' }) },
       },
-      enemies: [{ type: 'toupeira_cristal', x: 5, y: 9, lvl: 40 }, { type: 'aranha_cristal', x: 17, y: 7, lvl: 40 }, { type: 'vagalume_azul', x: 5, y: 2, lvl: 40 }],
+      enemies: [{ type: 'toupeira_cristal', x: 5, y: 9, lvl: 40 }, { type: 'aranha_cristal', x: 17, y: 7, lvl: 40 }, { type: 'vagalume_azul', x: 5, y: 2, lvl: 40 }, { type: 'cobra_quartzo', x: 11, y: 9, lvl: 40 }],
       npcs: [
         vagalume('vaga_c', 21, 1, 'Plim! O lago canta tão bonito que eu esqueci de voltar.'),
         { id: 'golen_trincado', ...golen, x: 9, y: 8, if: P => !P.flags.golen_amigo, talk: async G => {
@@ -502,7 +502,7 @@
       exits: { e: 'ceu:0,0' },
       at: { '15,4': { text: 'Rio Sem Fundo. Dizem que oito luzes fazem uma ponte.' }, '8,3': { text: 'Mina das Mil Cores. Lá no fundo mora um cristal que bate como coração.' } },
       warps: [{ x: 10, y: 2, to: 'mina:0,0', tx: 11, ty: 11, dir: 'up' }],
-      enemies: [{ type: 'golenzinho', x: 5, y: 10, lvl: 41 }, { type: 'vagalume_azul', x: 14, y: 9, lvl: 40 }],
+      enemies: [{ type: 'golenzinho', x: 5, y: 10, lvl: 41 }, { type: 'vagalume_azul', x: 14, y: 9, lvl: 40 }, { type: 'cogumelo_luz', x: 6, y: 5, lvl: 40 }],
       npcs: [
         { id: 'embreve_ceu', ...guia, x: 22, y: 6, if: () => !(window.SCREENS && SCREENS['ceu:0,0']), talk: async G => {
           await G.say(guia.name, 'Em breve: Castelo das Nuvens! A ponte ainda está secando.', guia);
@@ -552,7 +552,7 @@
         '###########,############',
       ],
       warps: [{ x: 11, y: 12, to: 'grutas:4,0', tx: 10, ty: 3, dir: 'down' }],
-      enemies: [{ type: 'golenzinho', x: 5, y: 10, lvl: 41 }, { type: 'aranha_cristal', x: 18, y: 10, lvl: 41 }, { type: 'vagalume_azul', x: 16, y: 2, lvl: 41 }],
+      enemies: [{ type: 'golenzinho', x: 5, y: 10, lvl: 41 }, { type: 'aranha_cristal', x: 18, y: 10, lvl: 41 }, { type: 'vagalume_azul', x: 16, y: 2, lvl: 41 }, { type: 'cobra_quartzo', x: 2, y: 6, lvl: 41 }],
       onEnter: async G => {
         if (G.flag('mina_entrou')) return;
         G.set('mina_entrou');
@@ -580,7 +580,7 @@
         '########################',
       ],
       at: { '11,1': { loot: 'chave' }, '7,4': { text: 'Quatro tochas dormem nos cantos. Acorde todas e o baú acorda também.' } },
-      enemies: [{ type: 'aranha_cristal', x: 14, y: 9, lvl: 41 }, { type: 'vagalume_azul', x: 8, y: 3, lvl: 41 }],
+      enemies: [{ type: 'aranha_cristal', x: 14, y: 9, lvl: 41 }, { type: 'vagalume_azul', x: 8, y: 3, lvl: 41 }, { type: 'cogumelo_luz', x: 3, y: 6, lvl: 41 }],
       puzzle: (G, w) => litAll(w),
       onSolve: async G => { G.sfx('puzzle'); G.shake(4); open(G, [[11, 2]]); sparkle(11, 2, 26); await G.pipoca('As quatro acordaram! A pedra do baú rolou!'); },
       onEnter: async G => { if (G.flag('solved:mina:-1,0')) { setLit(G.world); open(G, [[11, 2]]); } },
@@ -608,7 +608,7 @@
         '2,8': { text: 'Três pedras, três placas. Derreta o gelo e empurre reto. Alavanca: recomeçar.' },
         '6,10': { blockOnly: true }, '18,10': { blockOnly: true }, '13,11': { blockOnly: true },
       },
-      enemies: [{ type: 'toupeira_cristal', x: 20, y: 8, lvl: 41 }, { type: 'golenzinho', x: 3, y: 9, lvl: 42 }],
+      enemies: [{ type: 'toupeira_cristal', x: 20, y: 8, lvl: 41 }, { type: 'golenzinho', x: 3, y: 9, lvl: 42 }, { type: 'cobra_quartzo', x: 10, y: 4, lvl: 42 }],
       puzzle: (G, w) => {
         if (resetLever(w, 'As pedras voltaram pro começo. Tenta de novo!')) return false;
         return platesOn(w);
@@ -642,7 +642,7 @@
         '8,2': { orient: '/' }, '15,2': { orient: '\\' }, '8,8': { orient: '/' },
         '18,10': { text: 'Dois raios, dois cristais. A pedra azul atrapalha. Alavanca: recomeçar.' },
       },
-      enemies: [{ type: 'aranha_cristal', x: 5, y: 6, lvl: 42 }, { type: 'vagalume_azul', x: 17, y: 10, lvl: 42 }],
+      enemies: [{ type: 'aranha_cristal', x: 5, y: 6, lvl: 42 }, { type: 'vagalume_azul', x: 17, y: 10, lvl: 42 }, { type: 'cogumelo_luz', x: 8, y: 4, lvl: 42 }],
       puzzle: (G, w) => {
         if (resetLever(w, 'Espelhos e pedra voltaram. Mais uma vez!')) return false;
         return crystalsLit(w);

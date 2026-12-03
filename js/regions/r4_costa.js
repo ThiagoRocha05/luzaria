@@ -122,7 +122,7 @@
         '11,2': { loot: () => Data.makeEquip('braceletes', 'ouro', { rarity: 3, perk: 'thorns', name: 'Braceletes de Coral Vivo' }) },
         '17,9': { item: 'estrela_mar' },
       },
-      enemies: [{ type: 'caranguejinho', x: 6, y: 9, lvl: 17 }, { type: 'agua_viva', x: 15, y: 8, lvl: 17 }, { type: 'gaivota_ladra', x: 19, y: 2, lvl: 18 }],
+      enemies: [{ type: 'caranguejinho', x: 6, y: 9, lvl: 17 }, { type: 'agua_viva', x: 15, y: 8, lvl: 17 }, { type: 'gaivota_ladra', x: 19, y: 2, lvl: 18 }, { type: 'estrela_mar', x: 4, y: 4, lvl: 17 }],
       triggers: [{ x: 0, y: 5, w: 3, h: 3, once: 'r4_intro', run: async G => {
         await G.pipoca('Que cheiro de mar! Areia quentinha nos pés!');
         await G.pipoca('Olha, conchas por todo lado! Posso guardar umas?');
@@ -315,7 +315,7 @@
         'TTTT::TTTTTTTTTTTTTTTTTT',
       ],
       at: { '3,2': { item: 'coracao' }, '10,2': { text: 'Duas pedrinhas, duas placas. A duna abre o cofre.' }, '15,11': { item: 'cristal' }, '22,9': { item: 'estrela_mar' } },
-      enemies: [{ type: 'caranguejinho', x: 6, y: 9, lvl: 18 }, { type: 'ostra_brava', x: 19, y: 9, lvl: 19 }, { type: 'gaivota_ladra', x: 9, y: 3, lvl: 18 }],
+      enemies: [{ type: 'caranguejinho', x: 6, y: 9, lvl: 18 }, { type: 'ostra_brava', x: 19, y: 9, lvl: 19 }, { type: 'gaivota_ladra', x: 9, y: 3, lvl: 18 }, { type: 'polvo_tinta', x: 15, y: 5, lvl: 18 }],
       puzzle: (G, w) => w.ents.filter(e => e.kind === 'plate').every(p => p.pressed),
       onEnter: async G => { if (G.flag('solved:costa:2,0')) { G.world.map[4][3] = ':'; G.world.redrawTile(3, 4); } },
       onSolve: async G => {
@@ -347,7 +347,7 @@
       ],
       at: { '3,1': { text: 'Sino da Maré: puxe e o mar dá passagem.' } },
       warps: [{ x: 18, y: 4, to: 'farol:0,0', tx: 11, ty: 11, dir: 'up' }],
-      enemies: [{ type: 'gaivota_ladra', x: 6, y: 9, lvl: 19 }, { type: 'ostra_brava', x: 2, y: 10, lvl: 19 }, { type: 'caranguejinho', x: 6, y: 2, lvl: 18 }],
+      enemies: [{ type: 'gaivota_ladra', x: 6, y: 9, lvl: 19 }, { type: 'ostra_brava', x: 2, y: 10, lvl: 19 }, { type: 'caranguejinho', x: 6, y: 2, lvl: 18 }, { type: 'polvo_tinta', x: 2, y: 4, lvl: 19 }],
       puzzleRepeat: true,
       puzzle: (G, w) => w.ents.some(e => e.kind === 'lever' && e.on !== G.flag('mare_baixa')),
       onEnter: async G => {
@@ -412,7 +412,7 @@
         '12,10': { item: 'cristal' },
         '21,9': { item: 'estrela_mar' },
       },
-      enemies: [{ type: 'caranguejinho', x: 12, y: 2, lvl: 19 }, { type: 'agua_viva', x: 16, y: 8, lvl: 19 }, { type: 'gaivota_ladra', x: 9, y: 9, lvl: 20 }],
+      enemies: [{ type: 'caranguejinho', x: 12, y: 2, lvl: 19 }, { type: 'agua_viva', x: 16, y: 8, lvl: 19 }, { type: 'gaivota_ladra', x: 9, y: 9, lvl: 20 }, { type: 'polvo_tinta', x: 2, y: 5, lvl: 19 }],
       npcs: [
         { id: 'breve_deserto', name: 'Siri Guarda', look: { skin: 2, hairColor: 1, cloth: 3, hair: 'curtinho' }, x: 22, y: 6, if: P => !window.SCREENS || !SCREENS['deserto:0,0'] || !P.flags.pedra4, talk: async G => {
           const look = { skin: 2, hairColor: 1, cloth: 3, hair: 'curtinho' };
@@ -445,7 +445,7 @@
       ],
       at: { '4,4': { text: 'Farol de Coral. O Rei Pinça mora lá no topo.' } },
       warps: [{ x: 11, y: 12, to: 'costa:2,1', tx: 18, ty: 5, dir: 'down' }, { x: 12, y: 12, to: 'costa:2,1', tx: 18, ty: 5, dir: 'down' }],
-      enemies: [{ type: 'caranguejinho', x: 5, y: 7, lvl: 19 }, { type: 'agua_viva', x: 18, y: 3, lvl: 19 }],
+      enemies: [{ type: 'caranguejinho', x: 5, y: 7, lvl: 19 }, { type: 'agua_viva', x: 18, y: 3, lvl: 19 }, { type: 'estrela_mar', x: 9, y: 5, lvl: 19 }],
       onEnter: async G => {
         if (G.flag('farol_intro')) return; G.set('farol_intro');
         await G.pipoca('Que lugar brilhante! Parece dentro de uma concha.');
@@ -470,7 +470,7 @@
         '########################',
       ],
       at: { '10,2': { loot: 'chave' } },
-      enemies: [{ type: 'ostra_brava', x: 4, y: 10, lvl: 20 }, { type: 'gaivota_ladra', x: 20, y: 10, lvl: 19 }],
+      enemies: [{ type: 'ostra_brava', x: 4, y: 10, lvl: 20 }, { type: 'gaivota_ladra', x: 20, y: 10, lvl: 19 }, { type: 'estrela_mar', x: 2, y: 5, lvl: 19 }],
       puzzle: (G, w) => w.ents.filter(e => e.kind === 'plate').every(p => p.pressed),
       onEnter: async G => { if (G.flag('solved:farol:1,0')) { G.world.map[4][10] = '.'; G.world.redrawTile(10, 4); } },
       onSolve: async G => {
@@ -498,7 +498,7 @@
         '###########,,###########',
       ],
       at: { '3,10': { item: 'cristal' } },
-      enemies: [{ type: 'ostra_brava', x: 5, y: 5, lvl: 20 }, { type: 'agua_viva', x: 17, y: 5, lvl: 20 }, { type: 'caranguejinho', x: 18, y: 10, lvl: 20 }],
+      enemies: [{ type: 'ostra_brava', x: 5, y: 5, lvl: 20 }, { type: 'agua_viva', x: 17, y: 5, lvl: 20 }, { type: 'caranguejinho', x: 18, y: 10, lvl: 20 }, { type: 'polvo_tinta', x: 9, y: 8, lvl: 20 }],
       hint: 'Porta trancada! A chave deve estar na sala do leste.',
     },
     'farol:0,-2': {
@@ -519,7 +519,7 @@
         '###########,,###########',
       ],
       at: { '19,3': { text: 'A da esquerda e a da direita acordadas. A do meio dorme.' } },
-      enemies: [{ type: 'caranguejinho', x: 5, y: 9, lvl: 20 }, { type: 'gaivota_ladra', x: 18, y: 10, lvl: 20 }],
+      enemies: [{ type: 'caranguejinho', x: 5, y: 9, lvl: 20 }, { type: 'gaivota_ladra', x: 18, y: 10, lvl: 20 }, { type: 'estrela_mar', x: 6, y: 5, lvl: 20 }],
       puzzle: (G, w) => {
         const L = w.ents.filter(e => e.kind === 'lever').sort((a, b) => a.x - b.x);
         return L[0].on && !L[1].on && L[2].on;

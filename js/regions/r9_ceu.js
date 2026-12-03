@@ -81,7 +81,7 @@
         '20,2': { loot: () => Data.makeEquip('botas', 'sol', { rarity: 2, name: 'Botas Pé-de-Vento' }) },
         '19,9': { item: 'cristal' },
       }, fitaAt(2, 9)),
-      enemies: [{ type: 'gotinha_brava', x: 5, y: 10, lvl: 43 }, { type: 'nuvem_raio', x: 19, y: 6, lvl: 44 }, { type: 'granizo', x: 8, y: 5, lvl: 43 }],
+      enemies: [{ type: 'gotinha_brava', x: 5, y: 10, lvl: 43 }, { type: 'nuvem_raio', x: 19, y: 6, lvl: 44 }, { type: 'granizo', x: 8, y: 5, lvl: 43 }, { type: 'pipa_vento', x: 2, y: 6, lvl: 43 }],
       triggers: [{ x: 0, y: 5, w: 2, h: 3, once: 'ceu_chegou', run: async G => {
         await G.pipoca('Uau! A gente está andando em cima das nuvens!');
         await G.hero('Olha lá no alto! O Castelo das Nuvens!');
@@ -144,7 +144,7 @@
         '20,5': { text: 'O sol abre a escada. Quebre, derreta e reflita!' },
         '8,10': { item: 'cristal' },
       },
-      enemies: [{ type: 'granizo', x: 5, y: 9, lvl: 44 }, { type: 'gotinha_brava', x: 19, y: 9, lvl: 44 }, { type: 'nuvem_raio', x: 8, y: 7, lvl: 45 }],
+      enemies: [{ type: 'granizo', x: 5, y: 9, lvl: 44 }, { type: 'gotinha_brava', x: 19, y: 9, lvl: 44 }, { type: 'nuvem_raio', x: 8, y: 7, lvl: 45 }, { type: 'pipa_vento', x: 11, y: 3, lvl: 44 }],
       puzzle: (G, w) => crystalsLit(w),
       onUpdate: beamOnMelt,
       onEnter: async G => {
@@ -179,7 +179,7 @@
         '~~~~~~~~~~~,,~~~~~~~~~~~',
       ],
       at: Object.assign({ '19,1': { item: 'coracao' } }, fitaAt(3, 3)),
-      enemies: [{ type: 'nuvem_raio', x: 16, y: 9, lvl: 45 }, { type: 'granizo', x: 13, y: 6, lvl: 44 }],
+      enemies: [{ type: 'nuvem_raio', x: 16, y: 9, lvl: 45 }, { type: 'granizo', x: 13, y: 6, lvl: 44 }, { type: 'pipa_vento', x: 18, y: 6, lvl: 45 }],
       npcs: [
         { id: 'gotinha_presa', ...gota, name: 'Gotinha Presa', x: 4, y: 6, if: P => !P.flags.gotinha_feita, talk: G => gotinhaTalk(G) },
       ],
@@ -206,7 +206,7 @@
       ],
       at: { '10,8': { text: 'Quatro tochas acordam a ponte do castelo.' }, '1,3': { item: 'cristal' } },
       warps: [{ x: 11, y: 1, to: 'castelo:0,0', tx: 11, ty: 11, dir: 'up' }, { x: 12, y: 1, to: 'castelo:0,0', tx: 12, ty: 11, dir: 'up' }],
-      enemies: [{ type: 'nimbo_guarda', x: 16, y: 10, lvl: 46 }, { type: 'nuvem_raio', x: 9, y: 7, lvl: 45 }, { type: 'gotinha_brava', x: 4, y: 7, lvl: 45 }],
+      enemies: [{ type: 'nimbo_guarda', x: 16, y: 10, lvl: 46 }, { type: 'nuvem_raio', x: 9, y: 7, lvl: 45 }, { type: 'gotinha_brava', x: 4, y: 7, lvl: 45 }, { type: 'pipa_vento', x: 19, y: 6, lvl: 45 }],
       puzzle: (G, w) => litAll(w),
       onEnter: async G => {
         if (G.flag('solved:ceu:3,0')) { open(G, PONTE_PORTAO, '='); setLit(G.world); return; }
@@ -317,7 +317,7 @@
       ],
       at: { '2,2': { lit: true }, '21,2': { lit: true }, '2,10': { lit: true }, '21,10': { lit: true }, '12,9': { text: 'Oeste: Sala do Granizo. Leste: Sala dos Espelhos.' }, '21,11': { item: 'cristal' } },
       warps: [{ x: 11, y: 12, to: 'ceu:3,0', tx: 11, ty: 2, dir: 'down' }, { x: 12, y: 12, to: 'ceu:3,0', tx: 12, ty: 2, dir: 'down' }],
-      enemies: [{ type: 'nimbo_guarda', x: 6, y: 3, lvl: 46 }, { type: 'gotinha_brava', x: 17, y: 9, lvl: 46 }],
+      enemies: [{ type: 'nimbo_guarda', x: 6, y: 3, lvl: 46 }, { type: 'gotinha_brava', x: 17, y: 9, lvl: 46 }, { type: 'ovelha_nuvem', x: 2, y: 6, lvl: 46 }],
       onEnter: async G => {
         if (G.flag('castelo_entrou')) return;
         G.set('castelo_entrou');
@@ -344,7 +344,7 @@
         'cccccccccccccccccccccccc',
       ],
       at: Object.assign({ '11,2': { loot: 'chave', flag: 'chest:castelo:chave1' } }, fitaAt(1, 11)),
-      enemies: [{ type: 'granizo', x: 12, y: 7, lvl: 46 }, { type: 'gotinha_brava', x: 4, y: 7, lvl: 46 }],
+      enemies: [{ type: 'granizo', x: 12, y: 7, lvl: 46 }, { type: 'gotinha_brava', x: 4, y: 7, lvl: 46 }, { type: 'ovelha_nuvem', x: 21, y: 4, lvl: 46 }],
       puzzle: (G, w) => { const lv = w.ents.find(e => e.kind === 'lever'); if (lv && lv.on) { lv.on = false; resetBlocks(w); w.run(async G2 => { G2.sfx('back'); await G2.pipoca('Os blocos voltaram pro lugar!'); }); return false; } return platesOn(w); },
       onEnter: async G => { if (G.flag('solved:castelo:-1,0')) open(G, [[11, 3]]); },
       onSolve: async G => {
@@ -372,7 +372,7 @@
         'cccccccccccccccccccccccc',
       ],
       at: { '2,2': { dir: 'right' }, '14,2': { orient: '/' }, '14,9': { orient: '\\' }, '20,1': { loot: 'chave', flag: 'chest:castelo:chave2' } },
-      enemies: [{ type: 'nuvem_raio', x: 4, y: 11, lvl: 47 }, { type: 'granizo', x: 19, y: 6, lvl: 46 }],
+      enemies: [{ type: 'nuvem_raio', x: 4, y: 11, lvl: 47 }, { type: 'granizo', x: 19, y: 6, lvl: 46 }, { type: 'ovelha_nuvem', x: 3, y: 5, lvl: 46 }],
       puzzle: (G, w) => crystalsLit(w),
       onUpdate: beamOnMelt,
       onEnter: async G => {
@@ -424,7 +424,7 @@
         'ccccccccccc,cccccccccccc',
       ],
       at: { '5,2': { big: true, loot: 'chave_grande', flag: 'chest:castelo:chave_grande' }, '14,8': { blockOnly: true } },
-      enemies: [{ type: 'nimbo_guarda', x: 17, y: 10, lvl: 47 }, { type: 'gotinha_brava', x: 14, y: 10, lvl: 47 }],
+      enemies: [{ type: 'nimbo_guarda', x: 17, y: 10, lvl: 47 }, { type: 'gotinha_brava', x: 14, y: 10, lvl: 47 }, { type: 'ovelha_nuvem', x: 9, y: 4, lvl: 47 }],
       puzzle: (G, w) => litAll(w) && platesOn(w),
       onEnter: async G => {
         if (G.flag('solved:castelo:0,-2')) { open(G, [[5, 3]]); setLit(G.world); return; }

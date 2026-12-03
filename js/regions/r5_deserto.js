@@ -134,7 +134,7 @@
         '18,10': { loot: 'equip+' },
         '9,9': { item: 'cristal' },
       },
-      enemies: [{ type: 'escorpiao_brasa', x: 15, y: 9, lvl: 22 }, { type: 'besourinho_areia', x: 20, y: 3, lvl: 22 }, { type: 'lagarto_miragem', x: 4, y: 10, lvl: 22 }],
+      enemies: [{ type: 'escorpiao_brasa', x: 15, y: 9, lvl: 22 }, { type: 'besourinho_areia', x: 20, y: 3, lvl: 22 }, { type: 'lagarto_miragem', x: 4, y: 10, lvl: 22 }, { type: 'feneco', x: 6, y: 5, lvl: 22 }],
       puzzle: (G, w) => crystalsLit(w),
       onEnter: async G => { if (G.flag('solved:deserto:0,0')) { setMirrors(G, { '6,2': '/' }); openTiles(G, [[12, 2, ':']]); } },
       onSolve: async G => {
@@ -254,7 +254,7 @@
         '15,4': { text: 'Siga o sol: ele nasce na direita e dorme na esquerda.' },
         '4,10': { item: 'coracao' },
       },
-      enemies: [{ type: 'cacto_bomba', x: 8, y: 2, lvl: 23 }, { type: 'lagarto_miragem', x: 17, y: 9, lvl: 23 }, { type: 'escorpiao_brasa', x: 20, y: 11, lvl: 23 }],
+      enemies: [{ type: 'cacto_bomba', x: 8, y: 2, lvl: 23 }, { type: 'lagarto_miragem', x: 17, y: 9, lvl: 23 }, { type: 'escorpiao_brasa', x: 20, y: 11, lvl: 23 }, { type: 'tatu_bola', x: 2, y: 4, lvl: 23 }],
       puzzle: (G, w) => {
         const want = ['leste', 'meio', 'oeste'], o = w.pressOrder;
         for (let i = 0; i < o.length; i++) if (o[i] !== want[i]) return 'reset';
@@ -322,7 +322,7 @@
       ],
       at: { '2,1': { item: 'cristal' } },
       warps: [{ x: 11, y: 4, to: 'piramide:0,0', tx: 11, ty: 11, dir: 'up' }, { x: 12, y: 4, to: 'piramide:0,0', tx: 12, ty: 11, dir: 'up' }],
-      enemies: [{ type: 'besourinho_areia', x: 4, y: 10, lvl: 24 }, { type: 'escorpiao_brasa', x: 16, y: 10, lvl: 24 }, { type: 'cacto_bomba', x: 19, y: 2, lvl: 25 }],
+      enemies: [{ type: 'besourinho_areia', x: 4, y: 10, lvl: 24 }, { type: 'escorpiao_brasa', x: 16, y: 10, lvl: 24 }, { type: 'cacto_bomba', x: 19, y: 2, lvl: 25 }, { type: 'tatu_bola', x: 10, y: 4, lvl: 24 }],
       onEnter: async G => { if (G.flag('tempestade')) openTiles(G, PYR); },
       triggers: [{ x: 0, y: 0, w: 2, h: 13, once: 'tempestade', run: async G => storm(G) }],
       hint: 'A pirâmide apareceu! A porta fica no meio da base.',
@@ -352,7 +352,7 @@
         '8,1': { text: 'Portão do Sol. Leve a luz até o cristal e ele abre.' },
         '19,9': { item: 'cristal' },
       },
-      enemies: [{ type: 'lagarto_miragem', x: 7, y: 4, lvl: 25 }, { type: 'escorpiao_brasa', x: 16, y: 10, lvl: 25 }, { type: 'cacto_bomba', x: 8, y: 11, lvl: 25 }],
+      enemies: [{ type: 'lagarto_miragem', x: 7, y: 4, lvl: 25 }, { type: 'escorpiao_brasa', x: 16, y: 10, lvl: 25 }, { type: 'cacto_bomba', x: 8, y: 11, lvl: 25 }, { type: 'tatu_bola', x: 3, y: 5, lvl: 25 }],
       puzzle: (G, w) => crystalsLit(w),
       onEnter: async G => {
         if (G.flag('solved:deserto:3,0')) { setMirrors(G, { '3,9': '\\', '12,9': '/', '12,2': '/' }); openTiles(G, [[21, 5, ':'], [21, 6, ','], [21, 7, ':']]); return; }
@@ -398,7 +398,7 @@
         '18,3': { text: 'Pirâmide do Sol. Leste: areias. Norte: porta trancada.' },
       },
       warps: [{ x: 11, y: 12, to: 'deserto:2,0', tx: 11, ty: 5, dir: 'down' }, { x: 12, y: 12, to: 'deserto:2,0', tx: 12, ty: 5, dir: 'down' }],
-      enemies: [{ type: 'besourinho_areia', x: 6, y: 8, lvl: 24 }, { type: 'escorpiao_brasa', x: 17, y: 2, lvl: 24 }],
+      enemies: [{ type: 'besourinho_areia', x: 6, y: 8, lvl: 24 }, { type: 'escorpiao_brasa', x: 17, y: 2, lvl: 24 }, { type: 'feneco', x: 21, y: 5, lvl: 24 }],
       onEnter: async G => {
         if (G.flag('pir_intro')) return; G.set('pir_intro');
         await G.pipoca('Que fresquinho aqui dentro! E as tochas já estão acesas.');
@@ -427,7 +427,7 @@
         '13,2': { loot: G => { G.set('chave_pir'); return 'chave'; } },
         '6,9': { lit: true }, '16,9': { lit: true },
       },
-      enemies: [{ type: 'lagarto_miragem', x: 18, y: 10, lvl: 24 }, { type: 'cacto_bomba', x: 9, y: 11, lvl: 24 }],
+      enemies: [{ type: 'lagarto_miragem', x: 18, y: 10, lvl: 24 }, { type: 'cacto_bomba', x: 9, y: 11, lvl: 24 }, { type: 'feneco', x: 18, y: 4, lvl: 24 }],
       puzzle: (G, w) => {
         const lv = w.ents.find(e => e.kind === 'lever');
         if (lv && lv.on) {
@@ -463,7 +463,7 @@
         '###########,,###########',
       ],
       at: { '22,2': { lit: true }, '1,11': { lit: true }, '22,11': { lit: true }, '1,2': { lit: true }, '2,10': { item: 'cristal' } },
-      enemies: [{ type: 'escorpiao_brasa', x: 16, y: 6, lvl: 25 }, { type: 'besourinho_areia', x: 6, y: 3, lvl: 25 }, { type: 'lagarto_miragem', x: 17, y: 10, lvl: 25 }],
+      enemies: [{ type: 'escorpiao_brasa', x: 16, y: 6, lvl: 25 }, { type: 'besourinho_areia', x: 6, y: 3, lvl: 25 }, { type: 'lagarto_miragem', x: 17, y: 10, lvl: 25 }, { type: 'tatu_bola', x: 8, y: 8, lvl: 25 }],
       npcs: [{ id: 'lag_amigo', ...lagN, name: 'Lagartinho Amigo', x: 6, y: 7, if: P => P.flags.lagarto_amigo && !P.flags.lagarto_presente, talk: async G => {
         const S = t => G.say('Lagartinho Amigo', t, lagN);
         await S('Psiu! Sou eu, do golinho de água! Vim retribuir.');
@@ -495,7 +495,7 @@
         '17,4': { text: 'Acorde só as alavancas que têm fogo aceso em cima.' },
         '2,10': { loot: 'equip+' },
       },
-      enemies: [{ type: 'cacto_bomba', x: 5, y: 7, lvl: 25 }, { type: 'escorpiao_brasa', x: 18, y: 9, lvl: 25 }],
+      enemies: [{ type: 'cacto_bomba', x: 5, y: 7, lvl: 25 }, { type: 'escorpiao_brasa', x: 18, y: 9, lvl: 25 }, { type: 'feneco', x: 13, y: 4, lvl: 25 }],
       puzzle: (G, w) => {
         const L = w.ents.filter(e => e.kind === 'lever');
         return L.every(lv => { const t = torchUnder(w, lv); return !!lv.on === !!(t && t.lit); });
