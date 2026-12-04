@@ -380,6 +380,7 @@
       if (!ac || !this.sfxOn) return; R = 1;
       noise({ t: ac.currentTime + delay, dur, vol: v, ft: 'highpass', f: hp });
     },
+    has(name) { return !!FX[name]; },
     sfx(name) {
       if (!ac || !this.sfxOn || vol.sfx <= 0) return;
       const fx = FX[name]; if (!fx) return;

@@ -230,7 +230,7 @@
       golpes: { x: x0 + bw + gx, y: y0, w: bw, h: bh, h1: 275, s1: 55, label: 'Golpes', icon: 'golpes' },
       mochila: { x: x0, y: y0 + bh + gy, w: bw, h: bh, h1: 40, l1: 50, label: 'Mochila', icon: 'mochila' },
       defender: { x: x0 + bw + gx, y: y0 + bh + gy, w: bw, h: bh, h1: 210, label: 'Defender', icon: 'defender' },
-      fugir: { x: 4, y: H - 26, w: 60, h: 22, h1: 220, s1: 10, l1: 55, label: 'Fugir', icon: 'fugir' },
+      fugir: { x: 4, y: 29, w: 58, h: 22, h1: 220, s1: 10, l1: 55, label: 'Fugir', icon: 'fugir' },
       auto: { x: 4, y: 3, w: 58, h: 22, h1: 140, s1: 50, l1: 45, label: 'AUTO' },
       conversar: { h1: 200, label: 'Conversar', icon: 'conversar' },
       abracar: { h1: 330, label: 'Abraçar', icon: 'abracar' },
@@ -260,6 +260,14 @@
   const counterOf = el => ['fogo', 'agua', 'planta'].find(a => Data.elemMult(a, el) > 1);
   const HERO_POSES = ['idle', 'attack', 'hurt', 'windup', 'strike', 'thrust', 'win'];
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  // som novo com reserva: enquanto o designer não cria o nome novo, toca o antigo
+  const sfxNew = (name, fb) => { Audio.sfx(name); if (fb && !(Audio.has && Audio.has(name))) Audio.sfx(fb); };
+  const elastic = p => p <= 0 ? 0 : p >= 1 ? 1 : Math.pow(2, -10 * p) * Math.sin((p * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
+  // nome curto do golpe (faixa) e som próprio por tipo de arma
+  const WEAPON_TAG = { espada: 'Espadada!', madeira: 'Espadada!', machado: 'Machadada!', martelo: 'Martelada!', lanca: 'Lançada!', varinha: 'Magia!' };
+  // tempo do início da animação até o impacto (para o anel fechar junto com o golpe)
+  const WEAPON_LEAD = { espada: 0.05, machado: 0.13, martelo: 0.16, lanca: 0.07, varinha: 0.24 };
+  const AUTO_SPEED = 2; // AUTO roda a batalha em 2x
   function drawStar(ctx, x, y, r, rot, col) {
     ctx.fillStyle = col; ctx.beginPath();
     for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
@@ -289,6 +297,7 @@
       this.turn = 0; this.ui = 'none'; this.msg = ''; this.msgShown = 0; this.nums = []; this.auto = !!Game.p.auto; this.ring = null; this.block = null;
       this.t = 0; this.pipT = 0; this.over = false;
       this.fxl = []; this.hitstop = 0; this.pip = { x: 0, y: 0 }; this.cine = 0; this.banner = null; this.vic = null;
+      this.tag = null; this.tapLock = 0; this.sayW = null; this.cedoT = 0; this.ringLate = null; this.atkCount = 0;
       for (const pz of HERO_POSES) Hero.battleSprite(P.look, P.equip, pz, P.gender); // pré-aquece o cache das poses
       this.boss = this.enemies.some(e => e.boss);
       Audio.play(this.boss ? (opts.music || 'boss') : 'battle');
@@ -341,7 +350,7 @@
         if (this.over) break;
         if (this.checkWin()) { await this.victory(); break; }
         // efeitos de fim de turno
-        if (this.hero.poison > 0) { this.hero.poison--; const d = Math.max(1, Math.round(this.st.maxhp * 0.05)); P.hp = Math.max(1, P.hp - d); this.num(this.heroPos().x, this.heroPos().y - 30, d, '#b07aff'); await this.say('O veneno doeu um pouco.'); }
+        if (this.hero.poison > 0) { this.hero.poison--; const d = Math.max(1, Math.round(this.st.maxhp * 0.05)); P.hp = Math.max(1, P.hp - d); this.num(this.heroPos().x, this.heroPos().y - 30, d, '#b07aff'); this.setTag('O veneno doeu um pouco.', '#b07aff'); await wait(0.5); }
         if (this.st.perks.regen && P.hp < this.st.maxhp) { P.hp = Math.min(this.st.maxhp, P.hp + 3); this.num(this.heroPos().x, this.heroPos().y - 30, 3, '#5ad04a', '+'); }
         if (this.hero.buffT > 0) this.hero.buffT--;
       }
@@ -349,10 +358,33 @@
     alive() { return this.enemies.filter(e => !e.dead && !e.removed); },
     checkWin() { return this.alive().filter(e => !e.decoy).length === 0; },
     heroPos() { return { x: Math.round(BASE_X + this.hero.x), y: Math.round(BASE_Y + (this.hero.y || 0)) }; },
-    async say(text, voice) {
+    // fala na caixa de texto; um toque pula depois que ela terminou de aparecer
+    say(text, voice) {
       text = UI.fmt(text); this.msg = text; this.msgShown = 0;
       if (voice && Game.settings.voice) Voice.say(text);
-      await wait(Math.min(1.6, 0.5 + text.length * 0.025));
+      const s = { done: false };
+      return new Promise(res => {
+        s.end = () => { if (s.done) return; s.done = true; if (this.sayW === s) this.sayW = null; res(); };
+        this.sayW = s;
+        Tween.wait(Math.min(1.4, 0.45 + text.length * 0.022), s.end);
+      });
+    },
+    // faixa curta com o nome do golpe (não espera)
+    setTag(text, col) { this.tag = { text: UI.fmt(text), t: 0, col: col || '#ffffff' }; },
+    // texto grande com efeito elástico (Perfeito!, Combo!, Super eficaz!, Cedo!, Quase!)
+    pop(x, y, text, color, scale = 3) {
+      const w = Font.width(text) * scale;
+      x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, x));
+      for (let i = this.nums.length - 1; i >= 0; i--) if (this.nums[i].pop && Math.abs(this.nums[i].y - y) < 14) this.nums.splice(i, 1);
+      this.nums.push({ x, y, text, color, t: 0, vy: 0, oy: 0, pop: scale, life: 70 });
+    },
+    // fraqueza declarada no inimigo (e.weak); Friozão sem o campo: fogo
+    weakOf(e) { return e ? (e.weak || (e.type === 'friozao' ? 'fogo' : null)) : null; },
+    multVs(elem, e) {
+      let m = Data.elemMult(elem, e.elem);
+      if (elem && this.weakOf(e) === elem) m = Math.max(m, 1.5);
+      if (e.type === 'chuvisca' && elem === 'sol') m = 1.5;
+      return m;
     },
     // ---------- Turno da heroína ----------
     async playerPhase() {
@@ -370,7 +402,7 @@
       await this.doAction(act);
     },
     chooseAction() {
-      return new Promise(res => { this.ui = 'menu'; this.msg = ''; this.pick = a => { this.ui = 'none'; res(a); }; });
+      return new Promise(res => { this.ui = 'menu'; this.msg = ''; this.tapLock = Math.max(this.tapLock, 0.15); this.pick = a => { this.ui = 'none'; res(a); }; });
     },
     autoPick() {
       const P = Game.p, h = this.hero, st = this.st;
@@ -391,8 +423,15 @@
       let target = real.find(e => this.isWeak(e)) || real.find(e => e.shiny) || real.slice().sort((a, b) => a.hp - b.hp)[0] || visible[0];
       // inimigo carregando: defender
       if (targets.some(e => e.charging && !e.stunned)) return { kind: 'defend' };
+      // fraqueza declarada (ex.: Friozão e fogo): golpe do elemento certo
+      const wk = this.weakOf(target);
+      const wkSkill = wk ? P.skillSlots.filter(id => Data.SKILLS[id].elem === wk && Data.SKILLS[id].power && Data.SKILLS[id].cost <= h.stars).sort((a, b) => this.estimate(b, target) - this.estimate(a, target))[0] : null;
+      // chefe que junta forças (Friozão): guarda uma estrela para a hora em que ele junta neve
+      const reserve = wkSkill && 'gathering' in target && !target.gathering && h.stars < Data.SKILLS[wkSkill].cost * 2;
+      if (wkSkill && !reserve && (target.gathering || !this.canDupla())) return { kind: 'skill', id: wkSkill, target };
       // barra de estrelas cheia: Ataque em Dupla com o Pipoca
       if (this.canDupla()) return { kind: 'dupla', target };
+      if ((wk && st.elem === wk) || reserve) return { kind: 'attack', target };
       if (target.shell) { // casco: espera ou usa golpe mágico
         const sk = this.bestSkill(target, true); if (sk) return { kind: 'skill', id: sk.id, target };
         return { kind: 'defend' };
@@ -413,7 +452,7 @@
     // multiplicador de elemento contra o alvo, contando o escudo de elemento
     elemVs(elem, t) {
       if (t.shieldElem) return elem && Data.elemMult(elem, t.shieldElem) > 1 ? Math.max(1, Data.elemMult(elem, t.elem)) : 0.3;
-      return Data.elemMult(elem, t.elem);
+      return this.multVs(elem, t);
     },
     estimate(skillId, target) {
       const st = this.st; const atk = st.atk * (this.hero.buffT > 0 ? 1.3 : 1);
@@ -446,13 +485,13 @@
       } else if (act.kind === 'skill') {
         const s = Data.SKILLS[act.id];
         h.stars -= s.cost;
-        if (s.heal) { await this.say(`Você usou ${s.name}!`); Audio.sfx('heal'); h.pose = 'attack'; this.healFx(); const v = Math.round(st.maxhp * s.heal); P.hp = Math.min(st.maxhp, P.hp + v); this.num(this.heroPos().x, this.heroPos().y - 40, v, '#5ad04a', '+'); this.sparkle(this.heroPos().x, this.heroPos().y - 30, ['#9aff8a', '#ffffff']); await wait(0.6); h.pose = 'idle'; return; }
-        if (s.buff) { await this.say('Coragem! Sua força aumentou!'); Audio.sfx('magic'); h.pose = 'win'; this.auraFx(['#ff8a5a', '#ffe060', '#ffffff']); h.buffT = 3; this.sparkle(this.heroPos().x, this.heroPos().y - 30, ['#ff8a5a', '#ffe060']); await wait(0.6); h.pose = 'idle'; return; }
+        if (s.heal) { this.setTag(s.name + '!', '#9aff8a'); await wait(0.25); Audio.sfx('heal'); h.pose = 'attack'; this.healFx(); const v = Math.round(st.maxhp * s.heal); P.hp = Math.min(st.maxhp, P.hp + v); this.num(this.heroPos().x, this.heroPos().y - 40, v, '#5ad04a', '+'); this.sparkle(this.heroPos().x, this.heroPos().y - 30, ['#9aff8a', '#ffffff']); await wait(0.6); h.pose = 'idle'; return; }
+        if (s.buff) { this.setTag('Coragem! Mais força!', '#ff8a5a'); await wait(0.25); Audio.sfx('magic'); h.pose = 'win'; this.auraFx(['#ff8a5a', '#ffe060', '#ffffff']); h.buffT = 3; this.sparkle(this.heroPos().x, this.heroPos().y - 30, ['#ff8a5a', '#ffe060']); await wait(0.6); h.pose = 'idle'; return; }
         if (!this.auto && targets.length > 1 && !act.target) target = await this.chooseTarget();
         await this.heroAttack(target, act.id);
       } else if (act.kind === 'item') {
         const it = Data.ITEMS[act.id]; P.bag[act.id]--; if (P.bag[act.id] <= 0) delete P.bag[act.id];
-        await this.say(`Você usou ${it.name}!`);
+        this.setTag(it.name + '!', '#f0c040'); await wait(0.25);
         if (it.heal) { const v = Math.min(st.maxhp - P.hp, it.heal); P.hp += v; Audio.sfx('heal'); this.healFx(); this.num(this.heroPos().x, this.heroPos().y - 40, it.heal, '#5ad04a', '+'); }
         if (it.stars) { h.stars = Math.min(5, h.stars + it.stars); Audio.sfx('star'); }
         if (it.cure) { h.sleep = 0; h.poison = 0; }
@@ -461,7 +500,8 @@
       } else if (act.kind === 'defend') {
         h.defending = true; h.stars = Math.min(5, h.stars + 1); Audio.sfx('block');
         const hp = this.heroPos(); this.ringFx(hp.x, hp.y - 40, '#8ad8ff', 0.35, 34);
-        await this.say('Você se defendeu e ganhou uma estrela!');
+        this.setTag('Defender! +1 estrela', '#8ad8ff'); this.pop(hp.x, hp.y - 96, '+1', '#ffd84a', 2);
+        await wait(0.5);
       } else if (act.kind === 'flee') {
         if (this.boss) { await this.say('Não dá para fugir dessa luta!'); return; }
         const ok = st.agi >= Math.max(...targets.map(e => e.agi)) || Math.random() < 0.7;
@@ -486,53 +526,65 @@
       const s = skillId ? Data.SKILLS[skillId] : null;
       const wt = Data.WEAPON_TYPES[st.wtype] || { name: 'Espada', atk: 1, acc: 1, magic: 1 };
       const wtype = Data.WEAPON_TYPES[st.wtype] ? st.wtype : 'espada';
-      await this.say(s ? `Você usou ${s.name}!` : `Você atacou com ${st.wtype === 'madeira' ? 'a espada de madeira' : (P.equip.arma ? P.equip.arma.name : 'a espada')}!`);
-      // timing: anel que encolhe
-      let timing = 'none';
-      if (!this.auto) timing = await this.ringPrompt(target);
+      this.msg = '';
+      this.setTag(s ? s.name + '!' : (WEAPON_TAG[st.wtype] || WEAPON_TAG[wtype] || 'Ataque!'), s && s.elem && ELEM_COL[s.elem] ? ELEM_COL[s.elem][1] : '#ffd84a');
       const melee = s ? !s.elem : wtype !== 'varinha';
       if (melee) await this.dashTo(target, wtype);
       else { h.pose = 'attack'; Tween.to(h, { x: 14 }, 0.12); await wait(0.12); }
+      // timing: o anel encolhe enquanto ela prepara o golpe e fecha no impacto
+      let ring = null;
+      if (!this.auto) {
+        h.pose = 'windup';
+        ring = this.ringPrompt(target, { lead: this.leadTime(s, skillId, wtype, target) });
+        await ring.go;
+      }
       const hits = s && s.hits ? s.hits : 1;
+      let timing = 'none';
       for (let k = 0; k < hits; k++) {
         if (target.dead) break;
-        await this.strike(target, s, skillId, wt, wtype, timing, k, 1);
+        timing = await this.strike(target, s, skillId, wt, wtype, k ? timing : 'none', k, 1, k === 0 && ring ? ring.result : null);
       }
-      // combo de timing: acertou o anel perfeito? um anel menor dá um segundo golpe
+      // combo de timing: acertou o anel perfeito? um anel menor dá um segundo golpe (sem texto novo)
       if (!s && timing === 'perfect' && !this.auto && !target.dead && target.hp > 0 && !target.hidden) {
         h.pose = 'windup';
-        const t2 = await this.ringPrompt(target, { dur: 0.5, small: true });
-        if (t2 === 'perfect') { Audio.sfx('star'); this.num(target.x, target.ty - 74, 'Combo!', '#ff8ad8'); await this.strike(target, null, null, wt, wtype, 'combo', 0, 0.7); }
+        const t2 = await this.ringPrompt(target, { dur: 0.5, small: true }).result;
+        if (t2 === 'perfect') { Audio.sfx('star'); this.pop(target.x, target.ty - 66, 'Combo!', '#ff8ad8', 3); await this.strike(target, null, null, wt, wtype, 'combo', 0, 0.7); }
       }
       h.pose = 'idle'; Tween.to(h, { x: 0, y: 0, s: 1 }, 0.22, 'outQuad'); await wait(0.14);
       if (target.hp <= 0 && !target.dead) await this.defeatEnemy(target);
       // reações de chefe ao dano
       if (this.onHit) await this.onHit(target);
-      if (target.decoy && target.dead) { await this.say('Era de mentira! Ele soltou esporos em você!'); const d = Math.max(1, Math.round(this.st.maxhp * 0.08)); Game.p.hp = Math.max(1, Game.p.hp - d); this.num(this.heroPos().x, this.heroPos().y - 50, d, '#ff6a6a'); Audio.sfx('hit'); }
-      const mult = Data.elemMult(s ? s.elem : st.elem, target.elem);
-      if (mult > 1 && !target.decoy) await this.say('Foi super eficaz!');
-      else if (mult < 1) await this.say('Não foi muito eficaz...');
-      if (target.shell) await this.say('O casco protegeu!');
+      if (target.decoy && target.dead) { await this.say('Era de mentira! Ele soltou esporos em você!'); const d = Math.max(1, Math.round(this.st.maxhp * 0.08)); Game.p.hp = Math.max(1, Game.p.hp - d); this.num(this.heroPos().x, this.heroPos().y - 50, d, '#ff6a6a'); sfxNew('hurt', 'hit'); }
     },
-    // um golpe: animação até o impacto, depois dano, tremor e hitstop
-    async strike(target, s, skillId, wt, wtype, timing, k, scale) {
+    // segundos entre o início da animação e o impacto
+    leadTime(s, id, wtype, target) {
+      if (!s) return WEAPON_LEAD[wtype] || 0.05;
+      if (!s.elem) return WEAPON_LEAD.machado;
+      if (s.elem === 'fogo') return id === 'fogueira' ? 0.36 : 0.3;
+      if (s.elem === 'agua') { if (id === 'redemoinho') return 0.3; const x0 = this.heroPos().x - 20, span = W + 40 - x0; return clamp01((target.x - x0) / span) * 0.7; }
+      if (s.elem === 'planta') return 0.32;
+      return 0.28;
+    },
+    // um golpe: animação até o impacto, depois dano, tremor e hitstop. gate = resultado do anel (chega no impacto)
+    async strike(target, s, skillId, wt, wtype, timing, k, scale, gate) {
       const h = this.hero, st = this.st;
       if (target.hidden) {
         if (s) await this.skillAnim(skillId, s, target, k); else await this.weaponAnim(wtype, target);
-        Audio.sfx('miss'); this.num(target.x, target.ty - 40, 'Escondido!', '#ffffff'); await wait(0.35); return;
+        if (gate) await gate;
+        Audio.sfx('miss'); this.num(target.x, target.ty - 40, 'Escondido!', '#ffffff'); await wait(0.35); return 'none';
       }
+      const anim = (s ? await this.skillAnim(skillId, s, target, k) : await this.weaponAnim(wtype, target)) || {};
+      if (gate) timing = await gate;
       const acc = s ? 0.95 : wt.acc;
       let miss = false;
-      if (target.ai.includes('evasive') && !s && Math.random() < 0.3) miss = true;
+      if (target.ai.includes('evasive') && !s && Math.random() < 0.3 && timing !== 'perfect') miss = true;
       else if (Math.random() > acc && timing !== 'perfect' && !this.missedLast) { this.missedLast = true; miss = true; }
-      const anim = (s ? await this.skillAnim(skillId, s, target, k) : await this.weaponAnim(wtype, target)) || {};
-      if (miss) { Audio.sfx('miss'); target.rec = -0.8; Tween.to(target, { rec: 0 }, 0.3); this.num(target.x, target.ty - 40, 'Errou!', '#ffffff'); await wait(0.4); return; }
+      if (miss) { Audio.sfx('miss'); target.rec = -0.8; Tween.to(target, { rec: 0 }, 0.3); this.num(target.x, target.ty - 40, 'Errou!', '#ffffff'); await wait(0.4); return timing; }
       this.missedLast = false;
       const elem = s ? s.elem : st.elem;
       const power = s ? s.power * (wt.magic || 1) : 10;
       let atk = st.atk * (h.buffT > 0 ? 1.3 : 1) * (h.courage ? 1.25 : 1);
-      let mult = Data.elemMult(elem, target.elem);
-      if (target.type === 'chuvisca' && elem === 'sol') mult = 1.5;
+      const mult = this.multVs(elem, target);
       const tmul = timing === 'perfect' ? 1.5 : 1;
       let dmg = Math.max(1, Math.round((atk * power / 10 - target.def / 2) * mult * tmul * scale * (0.9 + Math.random() * 0.2)));
       if (target.tired) dmg = Math.round(dmg * 1.5);
@@ -544,13 +596,20 @@
       if (target.stunned) dmg *= 2;
       if (target.decoy) dmg = target.hp;
       this.fx(elem, target);
-      Audio.sfx(timing === 'perfect' ? 'crit' : (elem && s ? { fogo: 'fire', agua: 'water', planta: 'leaf', sol: 'light' }[elem] : 'hit'));
-      if (timing === 'perfect') { Audio.sfx('perfect'); this.num(target.x, target.ty - 58, 'Perfeito!', '#ffd84a'); h.stars = Math.min(5, h.stars + 1); }
+      if (timing === 'perfect') Audio.sfx('crit');
+      else if (elem && s) Audio.sfx({ fogo: 'fire', agua: 'water', planta: 'leaf', sol: 'light' }[elem] || 'hit');
+      else sfxNew('hit_' + (wtype === 'madeira' ? 'espada' : wtype), 'hit');
+      if (timing === 'perfect') { Audio.sfx('perfect'); this.pop(target.x, target.ty - 66, 'Perfeito!', '#ffd84a', 3); h.stars = Math.min(5, h.stars + 1); }
+      // eficácia anunciada no impacto, antes do PUF
+      if (mult > 1 && !target.decoy && !target.shieldElem) this.pop(target.x, target.ty - 6, 'Super eficaz!', '#ff8a5a', timing === 'perfect' ? 2 : 2.5);
+      else if (mult < 1 && !target.shieldElem) this.num(target.x, target.ty - 60, 'Pouco eficaz', '#b0a8c0');
+      if (target.shell) this.num(target.x, target.ty - 60, 'Casco!', '#8ad8ff');
       const weak = this.isWeak(target);
       this.damageEnemy(target, dmg, timing === 'perfect', mult);
       if (st.wtype === 'martelo' && Math.random() < 0.15 && !target.boss) { target.stunned = 1; this.num(target.x, target.ty - 70, 'Tonto!', '#ffffff'); }
       if (timing === 'perfect' || anim.strong || mult > 1 || weak) await this.hitStop(anim.heavy || weak ? 9 : 6);
-      await wait(0.28);
+      await wait(mult > 1 ? 0.4 : 0.24);
+      return timing;
     },
     breakShield(e) {
       e.shieldElem = null; e.shieldT = 0; e.tired = 2;
@@ -720,7 +779,7 @@
     // ---------- Ataque em Dupla com o Pipoca ----------
     bestElem(t) {
       let best = null, bm = 0;
-      for (const el of ['fogo', 'agua', 'planta', 'sol']) { let m = t.shieldElem ? (Data.elemMult(el, t.shieldElem) > 1 ? Math.max(1.01, Data.elemMult(el, t.elem)) : 0) : Data.elemMult(el, t.elem); if (t.type === 'chuvisca' && el === 'sol') m = 1.5; if (m > bm) { bm = m; best = el; } }
+      for (const el of ['fogo', 'agua', 'planta', 'sol']) { const m = t.shieldElem ? (Data.elemMult(el, t.shieldElem) > 1 ? Math.max(1.01, this.multVs(el, t)) : 0) : this.multVs(el, t); if (m > bm) { bm = m; best = el; } }
       return { elem: best, mult: Math.max(1, bm) };
     },
     pipPos() {
@@ -730,7 +789,8 @@
     async duplaAttack(target) {
       const P = Game.p, h = this.hero, st = this.st;
       h.stars = 0;
-      await this.say('Ataque em Dupla com o Pipoca!', true);
+      this.msg = ''; this.tag = null;
+      if (Game.settings.voice) Voice.say('Ataque em Dupla com o Pipoca!');
       Audio.sfx('magic');
       Tween.to(this, { cine: 1 }, 0.3);
       this.banner = { t: 0, text: 'ATAQUE EM DUPLA!' };
@@ -767,6 +827,8 @@
       if (this.isWeak(target)) dmg = Math.round(dmg * 1.5);
       if (target.shieldElem) this.breakShield(target);
       if (target.decoy) dmg = target.hp;
+      if (be.elem) this.fx(be.elem, target);
+      if (be.mult > 1 && !target.decoy) this.pop(target.x, target.ty - 6, 'Super eficaz!', '#ff8a5a', 2.5);
       this.damageEnemy(target, dmg, true, be.mult);
       this.num(target.x, target.ty - 70, 'Dupla!', '#ffd84a');
       // respingo do arco-íris nos outros
@@ -778,7 +840,7 @@
       for (const o of this.alive()) if (o.hp <= 0 && !o.dead) await this.defeatEnemy(o);
       if (this.onHit) await this.onHit(target);
       if (target.decoy && target.dead) { await this.say('Era de mentira! Mas a dupla é forte!'); }
-      else if (!target.dead) await this.say('Que dupla incrível!');
+      else if (!target.dead) { this.setTag('Que dupla incrível!', '#ffd84a'); await wait(0.3); }
     },
     damageEnemy(e, dmg, crit, mult) {
       e.hp = Math.max(0, e.hp - dmg); e.flash = 6;
@@ -804,7 +866,7 @@
       this.poof(e, ['#ff8ac8', '#8ae8ff', '#ffe04a', '#9aff8a']);
       e.hop = 1;
       Game.p.album[e.type] = (Game.p.album[e.type] || 0) + 1;
-      if (!e.boss) await this.say(`${e.name} ficou livre da névoa!`);
+      if (!e.boss) { this.setTag(`${e.name} está livre!`, '#9aff8a'); await wait(0.25); }
       Tween.to(e, { x: W + 60 }, 0.8, 'inQuad', () => { e.removed = true; });
     },
     // ---------- Pipoca ----------
@@ -813,13 +875,14 @@
       this.pipT++; if (this.pipT % 3 !== 0) return;
       const st = this.st;
       if (P.hp < st.maxhp * 0.5) {
-        await this.say('Pipoca jogou pipoca quentinha em você!'); Audio.sfx('heal');
+        this.setTag('Pipoca: pipoca quentinha!', '#f08a3a'); Audio.sfx('heal');
         Tween.to(this.pip, { y: -10 }, 0.12, 'outQuad', () => Tween.to(this.pip, { y: 0 }, 0.15, 'inQuad'));
         const v = Math.round(st.maxhp * 0.15); P.hp = Math.min(st.maxhp, P.hp + v); this.num(this.heroPos().x, this.heroPos().y - 40, v, '#5ad04a', '+');
         this.sparkle(this.heroPos().x + 40, this.heroPos().y - 30, ['#fff4c0', '#ffe080']);
+        await wait(0.5);
       } else {
         const e = this.alive().find(x => x.shiny && !x.hidden) || this.alive().find(x => !x.hidden); if (!e) return;
-        await this.say('Pipoca espirrou! Atchim!'); Audio.sfx('sneeze');
+        this.setTag('Pipoca: Atchim!', '#f08a3a'); Audio.sfx('sneeze');
         const fire = !!P.abilities.fogo;
         Tween.to(this.pip, { y: -10, x: 6 }, 0.1, 'outQuad', () => Tween.to(this.pip, { y: 0, x: 0 }, 0.18, 'inQuad'));
         const pp = this.pipPos();
@@ -832,15 +895,28 @@
       }
     },
     // ---------- Turno dos inimigos ----------
+    // no máximo 2 inimigos agem entre os turnos da criança; chefes e quem está carregando têm prioridade, os outros revezam
     async enemyPhase() {
-      for (const e of this.alive()) {
-        if (this.over) return;
-        if (e.dead) continue;
-        e.turns++;
+      const live = this.alive();
+      for (const e of live) {
         if (e.tired > 0) e.tired--;
         if (e.shieldT > 0) { e.shieldT--; if (!e.shieldT && e.shieldElem) { e.shieldElem = null; Audio.sfx('back'); this.num(e.x, e.ty - 70, 'Escudo sumiu!', '#ffffff'); } }
-        if (e.distracted) { e.distracted = false; await this.say(`${e.name} está olhando a pipoca...`); continue; }
-        if (e.stunned > 0) { e.stunned--; await this.say(`${e.name} está tonto!`); continue; }
+      }
+      this.rot = (this.rot || 0) + 1;
+      const urgent = e => e.boss || e.charging || e.hidden || e.bomb >= 2;
+      const others = live.filter(e => !urgent(e));
+      const rotd = others.length ? others.slice(this.rot % others.length).concat(others.slice(0, this.rot % others.length)) : [];
+      const pick = live.filter(urgent).concat(rotd);
+      const cap = Math.max(2, live.filter(e => e.boss).length);
+      const acting = new Set(pick.slice(0, cap));
+      this.atkCount = 0;
+      for (const e of live) {
+        if (!acting.has(e)) continue;
+        if (this.over) return;
+        if (e.dead || e.removed) continue;
+        e.turns++;
+        if (e.distracted) { e.distracted = false; this.setTag(`${e.name} olha a pipoca...`); this.num(e.x, e.ty - 60, '?', '#ffffff'); await wait(0.5); continue; }
+        if (e.stunned > 0) { e.stunned--; this.setTag(`${e.name} está tonto!`); this.num(e.x, e.ty - 60, 'Tonto!', '#ffd84a'); await wait(0.55); continue; }
         if (window.Bosses && Bosses[e.ai[0]]) { await Bosses[e.ai[0]](this, e); if (Game.p.hp <= 0) { await this.heroDown(); if (this.over) return; } continue; }
         await this.enemyAI(e);
         if (Game.p.hp <= 0) { await this.heroDown(); if (this.over) return; }
@@ -899,17 +975,19 @@
       if (ai === 'bomb') { e.bomb++; if (e.bomb >= 3) { await this.say(`${e.name} vai explodir!`); await this.enemyHit(e, 3, 'BUM'); e.hp = 0; await this.defeatEnemy(e); return; } }
       const twice = ai === 'double' && Math.random() < 0.3;
       await this.enemyHit(e, 1);
-      if (twice && Game.p.hp > 0) { await this.say('Atacou de novo!'); await this.enemyHit(e, 0.8); }
+      if (twice && Game.p.hp > 0 && this.atkCount < 2) await this.enemyHit(e, 0.8, 'DE NOVO');
       if (ai === 'poison' && Math.random() < 0.35 && !this.hero.poison) { this.hero.poison = 3; await this.say('Você foi envenenad{o|a}!'); }
     },
     async enemyHit(e, power = 1, label, style) {
       const P = Game.p, h = this.hero, st = this.st;
-      if (!label) await this.say(`${e.name} atacou!`);
-      // investida, salto, projétil ou raio do céu; o impacto cai no fim do bloqueio
-      const pre = 0.38;
+      this.atkCount++;
+      this.msg = '';
+      this.setTag(label ? `${e.name}: ${label[0] + label.slice(1).toLowerCase()}!` : `${e.name} atacou!`, '#ff9a8a');
+      // investida, salto, projétil ou raio do céu; aviso de 0,7 s com "!" e o impacto no fim do bloqueio
+      const pre = this.auto ? 0.45 : 0.7;
       this.enemyAttackAnim(e, style || this.styleFor(e, label), pre);
       let block = 'none';
-      if (!this.auto) block = await this.blockPrompt(pre);
+      if (!this.auto) block = await this.blockPrompt(pre, e);
       else await wait(pre);
       const anim = e.atkAnim;
       if (Math.random() > 0.9 && !this.missedEnemy) { this.missedEnemy = true; this.endEnemyAnim(e); Audio.sfx('miss'); this.num(this.heroPos().x, this.heroPos().y - 50, 'Errou!', '#ffffff'); await wait(0.4); return; }
@@ -919,8 +997,9 @@
       dmg = Math.max(1, Math.round(dmg * (0.9 + Math.random() * 0.2) * diff.taken));
       if (h.defending) dmg = Math.round(dmg * (0.5 - st.block));
       if (block === 'perfect') dmg = 0; else if (block === 'good') dmg = Math.round(dmg * 0.5);
-      if (block !== 'none') { Audio.sfx('block'); this.num(this.heroPos().x, this.heroPos().y - 66, block === 'perfect' ? 'Bloqueio perfeito!' : 'Bloqueou!', '#8ad8ff'); }
-      else Audio.sfx('hit');
+      if (block === 'perfect') { Audio.sfx('block'); Audio.sfx('perfect'); this.pop(this.heroPos().x + 30, this.heroPos().y - 100, 'Perfeito!', '#8ad8ff', 3); }
+      else if (block === 'good') { Audio.sfx('block'); this.pop(this.heroPos().x + 30, this.heroPos().y - 100, 'Bloqueou!', '#8ad8ff', 2); }
+      else sfxNew('hurt', 'hit');
       dmg = Math.max(block === 'perfect' ? 0 : 1, dmg);
       P.hp = Math.max(0, P.hp - dmg);
       if (P.hp <= 0 && diff.saveFatal && !h.savedFatal) { P.hp = 1; h.savedFatal = true; }
@@ -1101,18 +1180,28 @@
       this.resolve(result);
     },
     // ---------- Prompts de timing ----------
+    // anel: devolve { go, result }. go = hora de começar a animação (fecha no impacto); result = 'perfect' | 'good' | 'none'
     ringPrompt(target, o = {}) {
+      const diff = Data.DIFF[Game.settings.diff] || Data.DIFF.normal;
+      const win = (diff.window + (this.st.perks.crit ? 0.08 : 0)) * (o.small ? 1.3 : 1);
+      const r = { t: 0, dur: o.dur || 0.75, win, target, done: false, small: !!o.small, lead: Math.min(o.lead || 0, (o.dur || 0.75) - 0.1), started: false };
+      r.result = new Promise(res => { r.res = res; });
+      r.go = new Promise(res => { r.goRes = res; });
+      this.ring = r;
+      return r;
+    },
+    blockPrompt(dur, e) {
       return new Promise(res => {
         const diff = Data.DIFF[Game.settings.diff] || Data.DIFF.normal;
-        const win = (diff.window + (this.st.perks.crit ? 0.08 : 0)) * (o.small ? 1.3 : 1);
-        this.ring = { t: 0, dur: o.dur || 0.75, win, target, res, done: false, small: !!o.small };
+        this.block = { t: 0, dur, win: diff.window, res, done: false, pressedAt: null, e: e || null, beep: 0 };
+        sfxNew('alerta', 'cursor');
       });
     },
-    blockPrompt(dur) {
-      return new Promise(res => {
-        const diff = Data.DIFF[Game.settings.diff] || Data.DIFF.normal;
-        this.block = { t: 0, dur, win: diff.window, res, done: false, pressedAt: null };
-      });
+    // toque antes da janela: só avisa, não gasta a chance
+    tooEarly(x, y) {
+      if (this.t - this.cedoT < 0.35) return;
+      this.cedoT = this.t; sfxNew('cedo', 'cursor');
+      this.pop(x, y, 'Cedo!', '#d8d0f0', 2);
     },
     // ---------- Efeitos ----------
     num(x, y, v, color, prefix = '') { this.nums.push({ x, y, text: prefix + v, color, t: 0, vy: -2.6, oy: 0, big: typeof v === 'number' }); },
@@ -1167,17 +1256,28 @@
       this.addFx(0.6, (ctx, t) => { const k = t / 0.6; for (let i = 0; i < 10; i++) { const a = i * 0.63 + t * 6; ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(Math.round(hp.x + Math.cos(a) * (26 - k * 10)), Math.round(hp.y - 40 + Math.sin(a) * 30 - k * 20), 2, 2); } });
     },
     // ---------- Update / Input ----------
+    // efeitos que andam com o tempo (rodam 2x no AUTO)
+    tickFx() {
+      if (this.hitstop > 0) { this.hitstop--; return; } // hitstop: congela partículas, efeitos e números por alguns quadros
+      Gfx.Particles.update();
+      for (let i = this.nums.length - 1; i >= 0; i--) {
+        const n = this.nums[i]; n.t++;
+        if (n.pop) { if (n.t > n.life) this.nums.splice(i, 1); continue; }
+        if (n.t < 30) { n.oy += n.vy; n.vy += 0.22; if (n.oy > 0) { n.oy = 0; n.vy *= -0.4; } }
+        if (n.t > 60) this.nums.splice(i, 1);
+      }
+      for (let i = this.fxl.length - 1; i >= 0; i--) { const f = this.fxl[i]; f.t += 1 / 60; if (f.tick && f.t < f.dur) f.tick(f); if (f.t >= f.dur) this.fxl.splice(i, 1); }
+      this.enemies.forEach(e => { if (e.flash > 0) e.flash--; });
+      if (this.hero.flash > 0) this.hero.flash--;
+      if (this.banner) this.banner.t += 1 / 60;
+      if (this.tag) this.tag.t += 1 / 60;
+    },
     update() {
       this.t += 1 / 60;
-      if (this.hitstop > 0) this.hitstop--; // hitstop: congela partículas, efeitos e números por alguns quadros
-      else {
-        Gfx.Particles.update();
-        for (let i = this.nums.length - 1; i >= 0; i--) { const n = this.nums[i]; n.t++; if (n.t < 30) { n.oy += n.vy; n.vy += 0.22; if (n.oy > 0) { n.oy = 0; n.vy *= -0.4; } } if (n.t > 60) this.nums.splice(i, 1); }
-        for (let i = this.fxl.length - 1; i >= 0; i--) { const f = this.fxl[i]; f.t += 1 / 60; if (f.tick && f.t < f.dur) f.tick(f); if (f.t >= f.dur) this.fxl.splice(i, 1); }
-        this.enemies.forEach(e => { if (e.flash > 0) e.flash--; });
-        if (this.hero.flash > 0) this.hero.flash--;
-      }
-      if (this.banner) this.banner.t += 1 / 60;
+      if (this.tapLock > 0) this.tapLock -= 1 / 60;
+      this.tickFx();
+      // AUTO 2x: tudo (tweens, esperas e efeitos) anda duas vezes por quadro
+      if (this.auto && !this.vic && !this.over) for (let k = 1; k < AUTO_SPEED; k++) { this.tickFx(); Tween.update(1 / 60); this.t += 1 / 60; }
       // fraqueza visível: ícone e som de "agora é a hora"
       for (const e of this.enemies) {
         const w = this.isWeak(e);
@@ -1188,26 +1288,48 @@
       if (this.msgShown < this.msg.length) this.msgShown += 2;
       // AUTO sempre disponível
       if (!this.over && Input.takeTap(BTN.auto)) { this.auto = !this.auto; Game.p.auto = this.auto; Game.save(); Audio.sfx('ok'); if (this.auto && this.ui === 'menu') this.pick({ kind: 'auto' }); }
-      // anel de ataque
+      const tapped = () => Input.pressed('a') || Input.anyTap();
+      // anel de ataque: toque cedo é ignorado (só aviso); perto do centro = Perfeito; um pouco fora = Quase
       if (this.ring && !this.ring.done) {
         const r = this.ring; r.t += 1 / 60;
-        const hit = Input.pressed('a') || Input.anyTap();
-        if (hit) { r.done = true; const off = Math.abs(r.t - r.dur); this.ring = null; r.res(off <= r.win / 2 ? 'perfect' : 'none'); return; }
-        if (r.t > r.dur + r.win) { r.done = true; this.ring = null; r.res('none'); }
+        if (!r.started && r.t >= r.dur - r.lead) { r.started = true; r.goRes(); }
+        if (this.tapLock <= 0 && tapped()) {
+          const off = r.t - r.dur;
+          if (off < -r.win) this.tooEarly(r.target.x, r.target.ty - 66);
+          else {
+            r.done = true; this.ring = null;
+            const v = Math.abs(off) <= r.win / 2 ? 'perfect' : 'good';
+            if (v === 'good') { sfxNew('quase', 'cursor'); this.pop(r.target.x, r.target.ty - 66, 'Quase!', '#ffb050', 2); }
+            if (!r.started) { r.started = true; r.goRes(); }
+            r.res(v); return;
+          }
+        }
+        if (r.t > r.dur + r.win / 2) { r.done = true; this.ring = null; this.ringLate = { t: 0, until: r.win / 2, target: r.target }; if (!r.started) { r.started = true; r.goRes(); } r.res('none'); }
         return;
       }
+      if (this.ringLate) { // tocou logo depois da janela: só o aviso
+        const L = this.ringLate; L.t += 1 / 60;
+        if (L.t > L.until) this.ringLate = null;
+        else if (tapped()) { this.ringLate = null; sfxNew('quase', 'cursor'); this.pop(L.target.x, L.target.ty - 66, 'Quase!', '#ffb050', 2); return; }
+      }
+      // bloqueio: só vale o toque dentro da janela; antes dela, aviso de "Cedo!" sem gastar a chance
       if (this.block && !this.block.done) {
         const b = this.block; b.t += 1 / 60;
-        const hit = Input.pressed('a') || Input.anyTap();
-        if (hit && b.pressedAt === null) b.pressedAt = b.t;
+        if (b.pressedAt === null && this.tapLock <= 0 && tapped()) {
+          if (b.t >= b.dur - b.win) b.pressedAt = b.t;
+          else { const hp = this.heroPos(); this.tooEarly(hp.x + 30, hp.y - 100); }
+        }
         if (b.t >= b.dur) {
           b.done = true; this.block = null;
           const pa = b.pressedAt;
-          if (pa !== null && pa >= b.dur - b.win) { b.res(pa >= b.dur - b.win * 0.3 ? 'perfect' : 'good'); }
+          if (pa !== null) b.res(pa >= b.dur - b.win * 0.3 ? 'perfect' : 'good');
           else b.res('none');
         }
         return;
       }
+      // pular fala: só depois que terminou de aparecer; 150 ms de espera antes do próximo toque valer
+      if (this.sayW && this.msgShown >= this.msg.length && this.tapLock <= 0 && tapped()) { this.tapLock = 0.15; this.sayW.end(); return; }
+      if (this.tapLock > 0 && this.ui !== 'none') return;
       if (this.ui === 'menu') this.updateMenu();
       else if (this.ui === 'skills') this.updateSkills();
       else if (this.ui === 'bag') this.updateBag();
@@ -1227,19 +1349,19 @@
       keys.forEach((k, i) => { const b = this.btnRect(k, i); if (Input.takeTap(b)) chosen = k; });
       if (Input.pressed('a')) chosen = keys[this.menuSel];
       if (this.canDupla() && (Input.takeTap(this.duplaRect()) || Input.pressed('menu'))) chosen = 'dupla';
-      if (!this.boss && Input.takeTap(BTN.fugir)) chosen = 'fugir';
+      if (Input.takeTap(BTN.fugir)) { if (this.boss) { Audio.sfx('miss'); this.msg = 'Não dá para fugir dessa luta!'; this.msgShown = 0; return; } chosen = 'fugir'; }
       if (!chosen) return;
       Audio.sfx('ok');
       if (chosen === 'dupla') { Audio.sfx('star'); this.pick({ kind: 'dupla' }); }
       else if (chosen === 'lutar') this.pick({ kind: 'attack' });
-      else if (chosen === 'golpes') { if (!P.skillSlots.length) { this.msg = 'Você ainda não aprendeu golpes. Suba de nível!'; return; } this.ui = 'skills'; this.subSel = 0; }
+      else if (chosen === 'golpes') { if (!P.skillSlots.length) { Audio.sfx('miss'); this.msg = 'Golpes chegam quando você sobe de nível!'; this.msgShown = 0; return; } this.ui = 'skills'; this.subSel = 0; }
       else if (chosen === 'mochila') { if (!Object.keys(P.bag).length) { this.msg = 'A mochila está vazia.'; return; } this.ui = 'bag'; this.subSel = 0; }
       else if (chosen === 'defender') this.pick({ kind: 'defend' });
       else if (chosen === 'fugir') this.pick({ kind: 'flee' });
       else if (chosen === 'conversar') this.pick({ kind: 'talk' });
       else if (chosen === 'abracar') this.pick({ kind: 'hug' });
     },
-    duplaRect() { return this.boss ? { x: 6, y: H - 48, w: W - 214, h: 42 } : { x: 68, y: H - 48, w: W - 276, h: 42 }; },
+    duplaRect() { return { x: 6, y: H - 48, w: W - 214, h: 42 }; },
     btnRect(k, i) {
       const order = ['lutar', 'golpes', 'mochila', 'defender'];
       const base = BTN[order[i]];
@@ -1339,7 +1461,8 @@
         const cx = r.target.x, cy = r.target.ty - 22, r0 = r.small ? 7 : 10, rad = r0 + k * (r.small ? 26 : 40);
         ctx.strokeStyle = r.small ? '#ff8ad8' : '#ffd84a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, Math.PI * 2); ctx.stroke();
-        Font.drawCentered(ctx, r.small ? 'De novo!' : 'Toque agora!', cx, cy + 34, r.small ? '#ffd0f0' : '#fff', '#241a30');
+        const inWin = Math.abs(r.t - r.dur) <= r.win / 2;
+        if (inWin) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r0 + 2, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1; }
       }
       // heroína (pode correr até o inimigo e fica menor com a distância)
       const hp = this.heroPos();
@@ -1361,16 +1484,13 @@
       }
       // projéteis e raios dos inimigos
       for (const e of this.enemies) { const a = e.atkAnim; if (a && !e.removed && (a.style === 'projetil' || a.style === 'raio')) this.drawEnemyShot(ctx, a); }
-      // bloqueio
-      if (this.block) {
-        const b = this.block, inWin = b.t >= b.dur - b.win;
-        ctx.drawImage(UI.icon('defender'), hp.x - 14, hp.y - 98, 28, 28);
-        Font.drawCentered(ctx, inWin ? 'AGORA!' : 'Prepare...', hp.x, hp.y - 112, inWin ? '#ffd84a' : '#ffffff', '#241a30');
-      }
       Gfx.Particles.draw(ctx);
       for (const f of this.fxl) f.draw(ctx, Math.min(f.t, f.dur), f);
       // números
-      for (const n of this.nums) { const a = n.t > 45 ? (60 - n.t) / 15 : 1; ctx.globalAlpha = a; Font.drawCentered(ctx, '' + n.text, n.x, n.y + n.oy, n.color, '#241a30', n.big && n.text.length < 5 ? 2 : 1); ctx.globalAlpha = 1; }
+      for (const n of this.nums) {
+        if (n.pop) continue; // os grandes vão por cima da interface (drawPrompts)
+        const a = n.t > 45 ? (60 - n.t) / 15 : 1; ctx.globalAlpha = a; Font.drawCentered(ctx, '' + n.text, n.x, n.y + n.oy, n.color, '#241a30', n.big && n.text.length < 5 ? 2 : 1); ctx.globalAlpha = 1;
+      }
       if (this.cine > 0) { const bh = Math.round(18 * this.cine); ctx.fillStyle = '#100a18'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh); }
       if (this.banner) {
         const b = this.banner, k = clamp01(b.t / 0.22), bx = Math.round(W / 2 + (1 - Ease.outQuad(k)) * W);
@@ -1383,9 +1503,36 @@
         this.drawHeroInfo(ctx);
         this.drawUI(ctx);
       }
+      if (!this.vic) this.drawPrompts(ctx);
       if (this.vic) this.drawVictory(ctx);
       if (this.fadeOut) { ctx.fillStyle = `rgba(20,16,24,${this.fadeOut})`; ctx.fillRect(0, 0, W, H); }
       UI.drawToasts(ctx);
+    },
+    // avisos que ficam por cima de tudo: texto do anel, bloqueio e textos grandes
+    drawPrompts(ctx) {
+      const hp = this.heroPos();
+      if (this.ring) {
+        const r = this.ring, inWin = Math.abs(r.t - r.dur) <= r.win / 2, cx = r.target.x, cy = r.target.ty - 22;
+        Font.drawCentered(ctx, r.small ? 'De novo!' : (inWin ? 'AGORA!' : 'Toque no círculo!'), Math.max(60, Math.min(W - 60, cx)), cy - 52, inWin ? '#ffd84a' : r.small ? '#ffd0f0' : '#fff', '#241a30', inWin ? 2 : 1);
+      }
+      if (this.block) {
+        const b = this.block, inWin = b.t >= b.dur - b.win;
+        const pz = inWin ? 1 + Math.sin(this.t * 30) * 0.1 : 1;
+        ctx.drawImage(UI.icon('defender'), Math.round(hp.x - 14 * pz), Math.round(hp.y - 98), Math.round(28 * pz), Math.round(28 * pz));
+        Font.drawCentered(ctx, inWin ? 'DEFENDA!' : 'Prepare...', Math.max(50, hp.x), hp.y - 116, inWin ? '#ffd84a' : '#ffffff', '#241a30', inWin ? 2 : 1);
+        if (b.e && !b.e.dead) { // "!" crescendo em cima de quem vai atacar
+          const k = clamp01(b.t / Math.max(0.01, b.dur - b.win)), sz = 2 + Math.round(k), O = this._o2 || (this._o2 = { x: 0, y: 0, j: 0 });
+          if (b.e.atkAnim) this.atkOffset(b.e.atkAnim, O); else { O.x = 0; O.y = 0; }
+          Font.drawCentered(ctx, '!', b.e.x + O.x, Math.max(26, b.e.ty + O.y - 46 - 11 * sz), Math.floor(this.t * 12) % 2 ? '#ff5a5a' : '#ffd84a', '#241a30', sz);
+        }
+      }
+      for (const n of this.nums) {
+        if (!n.pop) continue; // texto grande com efeito elástico
+        const sc = n.pop * elastic(n.t / 26), a = n.t > n.life - 14 ? (n.life - n.t) / 14 : 1;
+        if (sc <= 0.05) continue;
+        ctx.globalAlpha = Math.max(0, a); ctx.save(); ctx.translate(Math.round(n.x), Math.round(n.y)); ctx.scale(sc, sc);
+        Font.drawCentered(ctx, n.text, 0, -6, n.color, '#241a30', 1); ctx.restore(); ctx.globalAlpha = 1;
+      }
     },
     drawEnemyShot(ctx, a) {
       if (a.style === 'raio') {
@@ -1456,6 +1603,16 @@
       const ab = Object.assign({}, BTN.auto, { h1: this.auto ? 130 : 220, s1: this.auto ? 60 : 10 });
       Gfx.button(ctx, ab, this.auto);
       Font.drawCentered(ctx, this.auto ? 'AUTO ✓' : 'AUTO', ab.x + ab.w / 2, ab.y + 6 + (this.auto ? 2 : 0), '#fff', 'rgba(20,16,24,0.6)');
+      // faixa com o nome do golpe (canto de cima, à direita)
+      if (this.tag && this.tag.t < 1.6 && this.ui === 'none') {
+        const g = this.tag, tw = Math.min(W - 214, Font.width(g.text) + 20), k = Ease.outBack(clamp01(g.t / 0.18)), a = g.t > 1.3 ? (1.6 - g.t) / 0.3 : 1;
+        const tx = Math.round(W - 6 - tw + (1 - k) * (tw + 10)), ty = 6;
+        ctx.globalAlpha = Math.max(0, a);
+        ctx.fillStyle = 'rgba(20,12,40,0.82)'; ctx.fillRect(tx, ty, tw, 18);
+        ctx.fillStyle = g.col; ctx.fillRect(tx, ty, 3, 18); ctx.fillRect(tx, ty + 17, tw, 1);
+        Font.draw(ctx, g.text.length > 30 ? g.text.slice(0, 29) + '.' : g.text, tx + 10, ty + 4, '#ffffff', '#241a30');
+        ctx.globalAlpha = 1;
+      }
       // mensagem
       if (this.msg && this.ui !== 'skills' && this.ui !== 'bag') {
         const mw = this.ui === 'menu' ? W - 210 : W - 12;
@@ -1467,16 +1624,19 @@
         const keys = this.menuButtons();
         keys.forEach((k, i) => {
           const b = this.btnRect(k, i);
-          Gfx.button(ctx, b);
+          const locked = k === 'golpes' && !P.skillSlots.length;
+          Gfx.button(ctx, locked ? Object.assign({}, b, { disabled: true, s1: 5 }) : b);
           ctx.drawImage(UI.icon(b.icon), b.x + 8, b.y + 8);
+          if (locked) drawLock(ctx, b.x + b.w - 16, b.y + 9);
           Font.draw(ctx, b.label, b.x + 26, b.y + 9, '#fff', 'rgba(20,16,24,0.6)');
           // seta de eficácia para Lutar
-          if (k === 'lutar') { const t = this.alive()[0]; const m = t ? Data.elemMult(this.st.elem, t.elem) : 1; if (m > 1) Font.draw(ctx, '▲', b.x + b.w - 12, b.y + 3, '#9aff8a', '#241a30'); else if (m < 1) Font.draw(ctx, '▼', b.x + b.w - 12, b.y + 3, '#b0a8c0', '#241a30'); }
+          if (k === 'lutar') { const t = this.alive()[0]; const m = t ? this.multVs(this.st.elem, t) : 1; if (m > 1) Font.draw(ctx, '▲', b.x + b.w - 12, b.y + 3, '#9aff8a', '#241a30'); else if (m < 1) Font.draw(ctx, '▼', b.x + b.w - 12, b.y + 3, '#b0a8c0', '#241a30'); }
           if (this.menuSel === i && !Input.usingTouch) { ctx.strokeStyle = '#fff'; ctx.strokeRect(b.x - 1.5, b.y - 1.5, b.w + 3, b.h + 4); }
           // fraqueza aberta: o Lutar brilha
           if (k === 'lutar' && this.alive().some(e => this.isWeak(e))) { ctx.strokeStyle = Math.floor(this.t * 8) % 2 ? '#ffe04a' : '#ff8a3a'; ctx.lineWidth = 2; ctx.strokeRect(b.x - 2, b.y - 2, b.w + 4, b.h + 5); ctx.lineWidth = 1; drawStar(ctx, b.x + b.w - 8, b.y + 2, 6, this.t * 3, '#ffe04a'); }
         });
-        if (!this.boss) { Gfx.button(ctx, BTN.fugir); ctx.drawImage(UI.icon('fugir'), BTN.fugir.x + 4, BTN.fugir.y + 4); Font.draw(ctx, 'Fugir', BTN.fugir.x + 22, BTN.fugir.y + 6, '#fff', 'rgba(20,16,24,0.6)'); }
+        // Fugir fica embaixo do AUTO; contra chefe aparece cinza
+        Gfx.button(ctx, this.boss ? Object.assign({}, BTN.fugir, { disabled: true, s1: 0 }) : BTN.fugir); ctx.drawImage(UI.icon('fugir'), BTN.fugir.x + 4, BTN.fugir.y + 4); Font.draw(ctx, 'Fugir', BTN.fugir.x + 22, BTN.fugir.y + 6, this.boss ? '#b0a8c0' : '#fff', 'rgba(20,16,24,0.6)');
         const dupla = this.canDupla();
         if (!this.msg && !dupla) { Gfx.panel(ctx, 6, H - 46, W - 210, 40, '#5a9ae8'); Font.draw(ctx, 'O que vai fazer?', 14, H - 39, UI.TEXT, UI.TEXT_SH); }
         if (dupla) this.drawDupla(ctx);
@@ -1492,7 +1652,7 @@
           ctx.drawImage(UI.icon(s.elem || (s.heal ? 'coracao' : s.buff ? 'lutar' : 'golpes')), r.x + 5, r.y + 8);
           Font.draw(ctx, s.name, r.x + 21, r.y + 5, '#fff', 'rgba(20,16,24,0.6)');
           for (let k = 0; k < s.cost; k++) { ctx.fillStyle = '#241a30'; ctx.fillRect(r.x + 21 + k * 7, r.y + 18, 6, 6); ctx.fillStyle = '#ffd84a'; ctx.fillRect(r.x + 22 + k * 7, r.y + 19, 4, 4); }
-          if (s.power && t) { const m = Data.elemMult(s.elem, t.elem); const pulse = Math.sin(this.t * 8) > 0; if (m > 1) Font.draw(ctx, '▲', r.x + r.w - 12, r.y + 3 - (pulse ? 1 : 0), '#9aff8a', '#241a30'); else if (m < 1) Font.draw(ctx, '▼', r.x + r.w - 12, r.y + 3, '#b0a8c0', '#241a30'); }
+          if (s.power && t) { const m = this.multVs(s.elem, t); const pulse = Math.sin(this.t * 8) > 0; if (m > 1) Font.draw(ctx, '▲', r.x + r.w - 12, r.y + 3 - (pulse ? 1 : 0), '#9aff8a', '#241a30'); else if (m < 1) Font.draw(ctx, '▼', r.x + r.w - 12, r.y + 3, '#b0a8c0', '#241a30'); }
           if (this.subSel === i && !Input.usingTouch) { ctx.strokeStyle = '#fff'; ctx.strokeRect(r.x - 1.5, r.y - 1.5, r.w + 3, r.h + 4); }
         });
         Gfx.button(ctx, BTN.voltar); Font.drawCentered(ctx, 'Voltar', BTN.voltar.x + BTN.voltar.w / 2, BTN.voltar.y + 4, '#fff', 'rgba(20,16,24,0.6)');
@@ -1514,6 +1674,13 @@
     },
   };
 
+  // cadeado pequeno (Golpes ainda trancado)
+  function drawLock(ctx, x, y) {
+    ctx.fillStyle = '#241a30'; ctx.fillRect(x + 1, y - 1, 8, 6); ctx.fillRect(x - 1, y + 4, 12, 10);
+    ctx.fillStyle = '#d8d0e8'; ctx.fillRect(x + 2, y, 6, 2); ctx.fillRect(x + 2, y, 2, 5); ctx.fillRect(x + 6, y, 2, 5);
+    ctx.fillStyle = '#f0c040'; ctx.fillRect(x, y + 5, 10, 8); ctx.fillStyle = '#ffe890'; ctx.fillRect(x, y + 5, 10, 2);
+    ctx.fillStyle = '#7a4a10'; ctx.fillRect(x + 4, y + 8, 2, 3);
+  }
   function placeholder(type) {
     const k = 'ph' + type; if (mistCache[k]) return mistCache[k];
     const c = Gfx.renderFigure([{ t: 'e', x: 20, y: 20, rx: 16, ry: 14, ramp: R(hash(type.length, 3) * 360, 60, 55) }, { t: 'e', x: 14, y: 17, rx: 2, ry: 3, solid: '#241a30', z: 2 }, { t: 'e', x: 26, y: 17, rx: 2, ry: 3, solid: '#241a30', z: 2 }], 40, 36, { outline: '#241a30' });
