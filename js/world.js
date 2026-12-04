@@ -232,7 +232,7 @@
       (scr.enemies || []).forEach((e, i) => {
         if (e.if && !e.if(P)) return;
         const def = Data.ENEMIES[e.type]; const lvl = (e.lvl || def.lvl) + lvlBoost;
-        ents.push({ kind: 'enemy', type: e.type, lvl, group: e.group, x: e.x, y: e.y, px: e.x * TS, py: e.y * TS, dir: 'down', solid: true, t: Math.random(), cool: 1 + Math.random(), hidden: this.map[e.y][e.x] === '"', stun: 0, anim: Math.random() * 10, home: { x: e.x, y: e.y }, bh: def.boss ? 'chefe' : (def.behavior || 'patrulheiro'), idle: def.idle, golden: !def.boss && Math.random() < 1 / 40, sleeping: !def.boss && def.behavior === 'dorminhoco', amb: !def.boss && def.behavior === 'emboscada' ? 'hide' : null, disg: /deserto|vulcao|picos|grutas|caverna|torre|masmorra/.test(scr.biome || '') || (strHash(e.type) & 1) ? 'pedra' : 'planta', pd: null });
+        ents.push({ kind: 'enemy', type: e.type, lvl, group: e.group, x: e.x, y: e.y, px: e.x * TS, py: e.y * TS, dir: 'down', solid: true, t: Math.random(), cool: 1 + Math.random(), hidden: this.map[e.y][e.x] === '"', stun: 0, anim: Math.random() * 10, home: { x: e.x, y: e.y }, bh: def.boss ? 'chefe' : (def.behavior || 'patrulheiro'), idle: def.idle, golden: !def.boss && !Data.isBossLike(e.type) && Math.random() < 1 / 40, sleeping: !def.boss && def.behavior === 'dorminhoco', amb: !def.boss && def.behavior === 'emboscada' ? 'hide' : null, disg: /deserto|vulcao|picos|grutas|caverna|torre|masmorra/.test(scr.biome || '') || (strHash(e.type) & 1) ? 'pedra' : 'planta', pd: null });
       });
       (scr.deco || []).forEach(d => ents.push(Object.assign({ kind: 'deco', solid: d.solid !== false, px: d.x * TS, py: d.y * TS, breakable: d.type === 'pot' && d.solid !== false }, d)));
       // arbustos e potes vivos (renascem a cada visita) e o brilho escondido (fica achado para sempre)
@@ -787,7 +787,7 @@
       const P = Game.p, pl = this.player;
       e.solid = false; e.flee = false; e.moving = false; e.px = e.x * TS; e.py = e.y * TS;
       e.leaving = 36; e.leaveY = e.py; e.leaveDx = Math.sign(e.x - pl.x) || (Math.random() < 0.5 ? -1 : 1);
-      const xp = Data.enemyXP(e.lvl, false, P.level);
+      const xp = Data.enemyXP(e.lvl, false, P.level, (Data.ENEMIES[e.type] || {}).region);
       Gfx.Particles.burst(e.px + 8, e.py + OY + 8, 18, { colors: ['#ff8ac8', '#8ae8ff', '#ffe04a', '#9aff8a', '#ffffff'], speed: 1.7, life: 32 });
       Audio.sfx('star'); UI.toast('Libertou! +' + xp + ' XP', UI.icon('estrela'));
       const ups = Game.gainXP(xp); if (ups.length) this.run(async G => { await G.levelUps(ups); });

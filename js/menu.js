@@ -386,12 +386,12 @@
             ctx.drawImage(c, Math.round(bx + 18 - c.width * s / 2), Math.round(by + 22 - c.height * s), Math.round(c.width * s), Math.round(c.height * s));
           }
           Font.drawCentered(ctx, on ? 'x' + on : '?', bx + 18, by + 21, on ? '#6a6080' : '#a8a0b8');
-          if (on && P.albumGold && P.albumGold[id]) Font.draw(ctx, '★', bx + 26, by + 1, '#e8a800', '#fff6c0');
+          if (on && !Data.isBossLike(id) && P.albumGold && P.albumGold[id]) Font.draw(ctx, '★', bx + 26, by + 1, '#e8a800', '#fff6c0');
         });
       },
       // ficha do bichinho: retrato grande, nome, elemento, onde vive e a história
       drawFicha(ctx, x, y, w, h, id) {
-        const P = Game.p, d = Data.ENEMIES[id], gold = !!(P.albumGold && P.albumGold[id]);
+        const P = Game.p, d = Data.ENEMIES[id], gold = !Data.isBossLike(id) && !!(P.albumGold && P.albumGold[id]);
         this.albumT = (this.albumT || 0) + 1;
         UI.rr(ctx, x, y, w, h - 4, 4, '#241a30'); UI.rr(ctx, x + 1, y + 1, w - 2, h - 6, 3, '#fffaf0');
         UI.rr(ctx, x + 6, y + 8, 112, 112, 3, gold ? '#fff0b0' : '#e8e0f4');
@@ -411,7 +411,7 @@
         Font.draw(ctx, 'Onde vive: ' + this.regionOf(id), tx, y + 54, '#6a6080');
         Font.wrap(d.lore || '', w - 140).slice(0, 5).forEach((l, i) => Font.draw(ctx, l, tx, y + 72 + i * 13, '#3a2a50'));
         if (gold) { Font.draw(ctx, '★', tx, y + h - 34, '#e8a800', '#fff6c0', 2); Font.draw(ctx, 'Você já viu o Dourado!', tx + 20, y + h - 30, '#a87a00'); }
-        else Font.draw(ctx, 'Existe um Dourado raro...', tx, y + h - 30, '#a8a0b8');
+        else if (!Data.isBossLike(id)) Font.draw(ctx, 'Existe um Dourado raro...', tx, y + h - 30, '#a8a0b8');
         Font.draw(ctx, 'Toque para voltar', x + 8, y + h - 16, '#8a8098');
       },
       // ---- Medalhas ----

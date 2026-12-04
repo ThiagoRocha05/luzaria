@@ -65,16 +65,20 @@
   const WEAK = { friozao: 'fogo' };
   // XP pela diferença de nível: k = 1 + 0,1·(Le − Lj) em [0,2; 1,3]; chefe ×4 com k mínimo 0,5
   function xpFactor(le, lj, boss) { return Math.max(boss ? 0.5 : 0.2, Math.min(1.3, 1 + 0.1 * (le - lj))); }
-  function enemyXP(lvl, boss, lj) {
+  // chefe ou subchefe (IA 'boss_*'): nunca vira Dourado e não sofre ajuste de XP
+  function isBossLike(type) { const e = ENEMIES[type]; return !!e && (!!e.boss || (e.ai || []).some(a => /^boss_/.test(a))); }
+  // regiões 4 a 7 dão cerca de 10% menos XP (inimigos comuns), para achatar a curva no meio do jogo
+  function regionXpMult(reg) { return reg >= 4 && reg <= 7 ? 0.9 : 1; }
+  function enemyXP(lvl, boss, lj, reg) {
     if (lj == null) lj = window.Game && Game.p ? Game.p.level : lvl;
-    return Math.max(1, Math.round((5 + 2 * lvl) * (boss ? 4 : 1) * xpFactor(lvl, lj, boss)));
+    return Math.max(1, Math.round((5 + 2 * lvl) * (boss ? 4 : 1) * xpFactor(lvl, lj, boss) * (boss ? 1 : regionXpMult(reg))));
   }
   function enemyStats(type, lvlOverride) {
     const e = ENEMIES[type]; const lvl = lvlOverride || e.lvl;
     return {
       type, name: e.name, elem: e.elem, weak: e.weak || WEAK[type] || null, lvl, boss: !!e.boss, ai: e.ai.slice(),
       maxhp: Math.round((16 + lvl * 7) * e.hp * (e.boss ? 1.5 : 1)), atk: Math.round((5 + lvl * 2.1) * e.atk), def: Math.round((2 + lvl * 1.3) * e.def), agi: e.agi + lvl,
-      xp: enemyXP(lvl, !!e.boss), coins: Math.round((2 + lvl) * (e.boss ? 8 : 1)),
+      xp: enemyXP(lvl, !!e.boss, undefined, isBossLike(type) ? 0 : e.region), coins: Math.round((2 + lvl) * (e.boss ? 8 : 1)),
     };
   }
 
@@ -226,5 +230,5 @@
   }
   const MEDAL_TIERS = [null, { name: 'Bronze', h: 28, s: 60, l: 50 }, { name: 'Prata', h: 220, s: 12, l: 70 }, { name: 'Ouro', h: 46, s: 90, l: 56 }, { name: 'Sol', h: 20, s: 95, l: 58 }];
 
-  window.Data = { ELEMS, elemMult, SKILLS, ITEMS, ENEMIES, enemyStats, MAT_ORDER, MAT_TIER, WEAPON_TYPES, PERKS, makeEquip, equipScore, rollEquip, rollConsumable, RARITY, xpToNext, baseStats, DIFF, ELEM_SUFFIX, MEDALS, MEDAL_TIERS, MEDAL_PRIZE, medalPrize, sellPrice, xpFactor, enemyXP, REGION_MATS, REGION_BASE, MAT_ADJ };
+  window.Data = { ELEMS, elemMult, SKILLS, ITEMS, ENEMIES, enemyStats, MAT_ORDER, MAT_TIER, WEAPON_TYPES, PERKS, makeEquip, equipScore, rollEquip, rollConsumable, RARITY, xpToNext, baseStats, DIFF, ELEM_SUFFIX, MEDALS, MEDAL_TIERS, MEDAL_PRIZE, medalPrize, sellPrice, xpFactor, enemyXP, isBossLike, REGION_MATS, REGION_BASE, MAT_ADJ };
 })();

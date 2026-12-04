@@ -617,8 +617,6 @@
     if (!earned) { out = Gfx.silhouette(c, '#6a6080'); const y = out.getContext('2d'); y.globalAlpha = 0.5; y.drawImage(Gfx.silhouette(c, '#9a90a8'), 0, -1); }
     return (medalCache[key] = out);
   }
-  const medalQueue = [];
-  let medalShow = null;
   function checkMedals(silent) {
     const P = window.Game && Game.p;
     if (!P || !P.flags || !window.Data || !Data.MEDALS) return [];
@@ -627,27 +625,34 @@
     for (const m of Data.MEDALS) {
       if (P.medals[m.id]) continue;
       let v = 0; try { v = m.prog(P); } catch (e) { v = 0; }
-      if (v >= m.goal) { P.medals[m.id] = Date.now(); got.push(m); if (Data.medalPrize) Data.medalPrize(P, m); if (!silent) medalQueue.push(m); }
+      if (v >= m.goal) { P.medals[m.id] = Date.now(); got.push(m); if (!silent) queue.push({ kind: 'medal', m, t: 0 }); if (Data.medalPrize) Data.medalPrize(P, m); }
     }
     return got;
   }
   function medalProgress(m) { const P = Game.p; let v = 0; try { v = m.prog(P); } catch (e) {} return Math.min(m.goal, v); }
 
   // ---------- Avisos rápidos (não bloqueiam) ----------
-  const toasts = [];
   let toastFrame = -1, lastMedalCheck = 0;
-  function toast(text, ic, color) { toasts.push({ text: fmt(text), ic, t: 0, color: color || '#5ac85a' }); if (toasts.length > 5) toasts.shift(); }
+  // fila única: um aviso por vez (toast ou medalha), abaixo do HUD; segura durante batalha e menus
+  const queue = []; let cur = null;
+  function toast(text, ic, color) {
+    queue.push({ kind: 'toast', text: fmt(text), ic, t: 0, color: color || '#5ac85a' });
+    while (queue.length > 12) { const i = queue.findIndex(q => q.kind === 'toast'); if (i < 0) break; queue.splice(i, 1); }
+  }
   function drawToasts(ctx) {
     const adv = Engine.frame !== toastFrame; toastFrame = Engine.frame;
+    const top = Engine.top(), held = !!(top && (top.quiet || top.isBattle));
     if (adv) {
-      for (let i = toasts.length - 1; i >= 0; i--) { const to = toasts[i]; to.t++; if (to.t > 150) toasts.splice(i, 1); }
       if (Engine.frame - lastMedalCheck > 120) { lastMedalCheck = Engine.frame; checkMedals(); }
-      const top = Engine.top(), quiet = top && top.quiet;
-      if (!quiet && !medalShow && medalQueue.length) { medalShow = { m: medalQueue.shift(), t: 0 }; Audio.sfx('item'); }
-      if (!quiet && medalShow && ++medalShow.t > 200) medalShow = null;
+      if (!held) {
+        if (!cur && queue.length) { cur = queue.shift(); cur.t = 0; if (cur.kind === 'medal') Audio.sfx('item'); }
+        else if (cur && ++cur.t > (cur.kind === 'medal' ? 200 : 150)) cur = null;
+      }
     }
-    let y = 12;
-    toasts.forEach(to => {
+    if (!cur || held) return;
+    if (cur.kind === 'medal') { drawMedalBanner(ctx, { m: cur.m, t: cur.t }); return; }
+    const to = cur, y = 30;
+    {
       const tw = Font.width(to.text), w = tw + (to.ic ? 34 : 18), h = 22;
       const kin = ease.back(clamp01(to.t / 12)), kout = to.t > 132 ? ease.out(clamp01((to.t - 132) / 18)) : 0;
       const x = Math.round(W - 6 - w + (1 - kin) * (w + 12) + kout * (w + 12));
@@ -665,16 +670,13 @@
       // barrinha de tempo
       const k = 1 - clamp01(to.t / 140);
       ctx.fillStyle = to.color; ctx.fillRect(x + 4, y + h - 3, Math.round((w - 8) * k), 1);
-      y += 26;
-    });
-    const tp = Engine.top();
-    if (medalShow && !(tp && tp.quiet)) drawMedalBanner(ctx, medalShow);
+    }
   }
   function drawMedalBanner(ctx, ms) {
     const m = ms.m, t = ms.t;
     const kin = ease.back(clamp01(t / 16)), kout = t > 180 ? ease.out(clamp01((t - 180) / 20)) : 0;
     const w = Math.max(170, Font.width(m.name) + 70), h = 36;
-    const x = Math.round((W - w) / 2), y = Math.round(-h - 6 + (kin - kout) * (h + 14));
+    const x = Math.round((W - w) / 2), y = Math.round(-h - 6 + (kin - kout) * (h + 32));
     const T = Data.MEDAL_TIERS[m.tier], col = ramp(T.h, T.s, T.l)[2];
     ctx.drawImage(glowCanvas('#ffd84a', 30), x - 14, y - 12);
     panel(ctx, x, y, w, h, col, '#fffaf0', { studs: true });

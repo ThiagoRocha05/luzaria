@@ -286,11 +286,12 @@
   };
 
   const Scene = {
+    isBattle: true,
     init(list, opts, resolve) {
       this.opts = opts; this.resolve = resolve;
       this.biome = opts.biome || 'vale';
       this.enemies = list.map((e, i) => this.makeEnemy(e.type, e.lvl, i));
-      this.enemies.forEach((e, i) => { if (list[i].golden && !e.boss) { e.golden = true; e.coins *= 3; } });
+      this.enemies.forEach((e, i) => { if (list[i].golden && !e.boss && !Data.isBossLike(e.type)) { e.golden = true; e.coins *= 3; } });
       this.layout();
       const P = Game.p, st = Game.stats();
       this.st = st;
