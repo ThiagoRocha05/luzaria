@@ -17,7 +17,7 @@
     },
   });
 
-  registerRegion({ id: 'vale', num: 1, name: 'Vale do Amanhecer', biome: 'vale', music: 'vale', objective: P => !P.flags.pedra1 ? 'Ache o Javali Resmungão a leste, depois da Colina dos Girassóis.' : 'Pule a cerca ao norte da Toca do Javali e siga para a Floresta.' }, {
+  registerRegion({ id: 'vale', num: 1, name: 'Vale do Amanhecer', biome: 'vale', music: 'vale', objective: P => !P.flags.pedra1 ? (!P.flags.toca_entrou ? 'Ache a Toca do Javali, a leste da Colina dos Girassóis.' : !P.flags['door:javali:2,0:11,0'] ? 'Na toca: ache a chave e abra a porta do fundo.' : 'Libere o Javali Resmungão, do outro lado da porta.') : 'Pule a cerca ao norte da Toca do Javali e siga para a Floresta.' }, {
     // ---------------- Casa da Vovó (início) ----------------
     'casa_vovo:0,0': {
       name: 'Casa da Vovó Ventania', biome: 'casa', music: 'vila', safe: true,
@@ -96,7 +96,7 @@
         'T...D......,,......D...T',
         'T...,......,,......,...T',
         'T...,,,,,,,,,,,,,,,,,,,,',
-        'T.f.....S....F......f...',
+        'T.f.$...S....F......f...',
         'T..HHHH..........%%....T',
         'T..HHHH...f..........T.T',
         'T....D......""""....TTTT',
@@ -116,10 +116,12 @@
         { id: 'menino', name: 'Juca', look: { skin: 0, hairColor: 3, cloth: 3, hair: 'curtinho' }, x: 10, y: 9, wander: true, talk: async G => {
           await G.say('Juca', 'Bichinhos na névoa ficam bravos. Vencer liberta eles!', { look: { skin: 0, hairColor: 3, cloth: 3, hair: 'curtinho' } });
           await G.say('Juca', 'Tocar com a espada antes deles te encostarem dá ataque surpresa!', { look: { skin: 0, hairColor: 3, cloth: 3, hair: 'curtinho' } });
+          if (G.flag('raposa_amiga') && !G.flag('pick:vale:0,0:4,7')) await G.say('Juca', 'Minha casa é a de baixo. Tem um brilho atrás dela. É da raposa?', { look: { skin: 0, hairColor: 3, cloth: 3, hair: 'curtinho' } });
         } },
         { id: 'caracol', name: 'Carteiro Caracol', sprite: 'caracol', x: 17, y: 7, talk: async G => {
           await G.say('Carteiro Caracol', 'Entrego cartas... devagarinho. Muito devagarinho.', { sprite: 'caracol' });
           await G.say('Carteiro Caracol', 'Essa carta é de 3 anos atrás. Quase lá!', { sprite: 'caracol' });
+          if (!G.flag('pick:vale:1,0:22,11')) await G.say('Carteiro Caracol', 'Ontem vi um brilho vermelho. No canto dos campos do leste, atrás da pedra.', { sprite: 'caracol' });
         } },
       ],
     },
@@ -179,10 +181,10 @@
         'T..o.......%...."""""""T',
         'T.......""""......"""".T',
         'T.f....""""""..........T',
-        'T.......""""....f....o.T',
+        'T.......""""....f....o$T',
         'TTTTTTTTTTTTTTTTTTTTTTTT',
       ],
-      at: { '19,2': { loot: () => Data.makeEquip('arma', 'bronze', { type: 'machado', rarity: 2, elem: 'fogo' }) } },
+      at: { '19,2': { loot: () => Data.makeEquip('arma', 'bronze', { type: 'machado', rarity: 2, elem: 'fogo' }) }, '22,11': { item: 'coracao' } },
       enemies: [{ type: 'gosminha', x: 6, y: 2 }, { type: 'gosminha', x: 9, y: 9 }, { type: 'coelho_espinho', x: 20, y: 8 }, { type: 'bolinha_la', x: 13, y: 4 }],
       npcs: [chick('chick1', 7, 3), chick('chick2', 22, 10)],
       hint: 'Aquele baú está cercado. Com botas de pular a gente chega lá!',
@@ -218,7 +220,7 @@
             G.p.bag.maca--; if (G.p.bag.maca <= 0) delete G.p.bag.maca;
             G.kind(2); G.set('raposa_amiga'); G.sfx('heal');
             await G.say('Raposinha', 'Nham! Obrigada! Eu nunca vou esquecer de você.', { sprite: 'raposa' });
-            await G.say('Raposinha', 'Dica de raposa: atrás da casa do Juca tem um cristal!', { sprite: 'raposa' });
+            await G.say('Raposinha', 'Dica de raposa: atrás da casa do Juca tem um cristal! Eu escondi!', { sprite: 'raposa' });
           } else if (c === 0) {
             await G.say('Raposinha', 'Você não tem? Tudo bem, obrigada por querer ajudar.', { sprite: 'raposa' });
             G.kind(1); G.set('raposa_tentou'); return;
@@ -273,29 +275,39 @@
 
     // ---------------- Toca do Javali (chefe) ----------------
     'vale:3,0': {
-      name: 'Toca do Javali', seed: 41, music: 'vale',
+      name: 'Entrada da Toca', seed: 41, music: 'vale',
       map: [
         'TTTTTTTTTTT,,TTTTTTTTTTT',
         'T....TTTTTThhTTTTTT....T',
-        'T...........,..........T',
-        'T..""".....,,,.....""".T',
-        'T.."""..............""TT',
-        '.......................T',
-        ',,,,,,.................T',
-        '.......................T',
-        'T..""".............""".T',
-        'T..."".......o.....""..T',
-        'T....TT...........TT...T',
-        'T......................T',
+        'T..###.T....,..........T',
+        'T..#,#.T...,,,.....""".T',
+        'T.."""ST............""TT',
+        '.......T...............T',
+        ',,,,,,.T...............T',
+        '.......T...............T',
+        'T..""".T...........""".T',
+        'T..."".T.....o.....""..T',
+        'T....TTT..........TT...T',
+        'T......T...............T',
         'TTTTTTTTTTTTTTTTTTTTTTTT',
       ],
+      at: { '6,4': { text: 'Toca do Javali. O caminho para leste passa por dentro dela.' } },
+      warps: [{ x: 4, y: 3, to: 'javali:0,0', tx: 11, ty: 11, dir: 'up' }],
+      onEnter: async G => {
+        const P = G.p;
+        if (P.flags.pedra1 || P.flags['door:javali:2,0:11,0']) {
+          for (let y = 2; y <= 11; y++) if (G.world.map[y][7] === 'T') G.world.map[y][7] = '.';
+          G.world.redrawTile(0, 0);
+        } else { const pl = G.world.player; if (pl.x === 7) { pl.x = 8; pl.px = 8 * 16; } }
+        if (!P.flags.pedra1 && !P.flags.toca_vista) { G.set('toca_vista'); await G.pipoca('Uma toca! O muro de árvores fecha o caminho.'); await G.pipoca('O Javali ronca do outro lado. Vamos entrar!'); }
+      },
       npcs: [{ id: 'javali_npc', name: 'Javali Resmungão', sprite: 'javali', x: 14, y: 6, if: P => !P.flags.pedra1, talk: async G => {
         await G.say('Javali Resmungão', 'Grrr! Quer lutar? Então vem! Vou correr!', { sprite: 'javali' });
         const r = await G.battle([{ type: 'javali' }], { music: 'boss' });
         if (r === 'win') await winJavali(G);
       } }],
       triggers: [{
-        x: 6, y: 1, w: 2, h: 11, once: 'javali_visto', if: P => !P.flags.pedra1, run: async G => {
+        x: 9, y: 1, w: 2, h: 11, once: 'javali_visto', if: P => !P.flags.pedra1, run: async G => {
           await G.say('Javali Resmungão', 'Grrr! Esse campo é MEU! Sai, sai, sai!', { sprite: 'javali' });
           await G.pipoca('Ele está cheio de névoa! Vamos libertar ele!');
           await G.pipoca('Lembra: quando ele avisar que vai correr, Defenda!');
@@ -304,7 +316,7 @@
           else if (r === 'lose') G.set('javali_visto', false);
         },
       }, {
-        x: 6, y: 1, w: 2, h: 11, if: P => P.flags.javali_visto && !P.flags.pedra1, run: async G => {
+        x: 9, y: 1, w: 2, h: 11, if: P => P.flags.javali_visto && !P.flags.pedra1, run: async G => {
           await G.say('Javali Resmungão', 'Voltou? Grrr! Vou correr!', { sprite: 'javali' });
           const r = await G.battle([{ type: 'javali' }], { music: 'boss' });
           if (r === 'win') await winJavali(G);
@@ -323,6 +335,15 @@
     await G.give(Data.makeEquip('botas', 'bronze', { name: 'Botas de Guerreira', ability: 'pular', unique: true, rarity: 2 }));
     await G.ability('pular', 'Agora você pula!', 'Ande contra cercas baixas e buracos.');
     await G.pipoca('Botas de pular! Agora a cerca do norte não segura a gente!');
+    // Chuvisca espia de longe (primeiro sinal de que ela está sozinha)
+    G.world.ents.push({ kind: 'npc', id: 'chuvisca', name: 'Rainha Chuvisca', sprite: 'chuvisca', x: 19, y: 4, px: 19 * 16, py: 4 * 16, dir: 'down', solid: true, anim: 0 });
+    G.sfx('magic'); Gfx.Particles.burst(19 * 16 + 8, 4 * 16, 20, { colors: ['#b0a0d8', '#ffffff', '#8ac8f0'], speed: 1.6, life: 40, size: 2 });
+    await G.wait(0.5);
+    await G.say('Rainha Chuvisca', 'Hunf. Ele era o único que não fugia de mim.', { sprite: 'chuvisca' });
+    await G.pipoca('Ela parece... triste. Será?');
+    await G.say('Rainha Chuvisca', 'Não é nada! Continua, herói. Tchauzinho!', { sprite: 'chuvisca' });
+    await G.walkNpc('chuvisca', 'uuu', 0.15); G.removeNpc('chuvisca');
+    await G.pipoca('Caiu uma gotinha onde ela estava. Hmm.');
     await G.pipoca('Lá em cima fica a Floresta Sussurrante. Vamos?');
     G.heal(); G.save();
   }

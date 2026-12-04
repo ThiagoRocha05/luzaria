@@ -232,7 +232,7 @@
       (scr.enemies || []).forEach((e, i) => {
         if (e.if && !e.if(P)) return;
         const def = Data.ENEMIES[e.type]; const lvl = (e.lvl || def.lvl) + lvlBoost;
-        ents.push({ kind: 'enemy', type: e.type, lvl, group: e.group, x: e.x, y: e.y, px: e.x * TS, py: e.y * TS, dir: 'down', solid: true, t: Math.random(), cool: 1 + Math.random(), hidden: this.map[e.y][e.x] === '"', stun: 0, anim: Math.random() * 10, home: { x: e.x, y: e.y } });
+        ents.push({ kind: 'enemy', type: e.type, lvl, group: e.group, x: e.x, y: e.y, px: e.x * TS, py: e.y * TS, dir: 'down', solid: true, t: Math.random(), cool: 1 + Math.random(), hidden: this.map[e.y][e.x] === '"', stun: 0, anim: Math.random() * 10, home: { x: e.x, y: e.y }, bh: def.boss ? 'chefe' : (def.behavior || 'patrulheiro'), idle: def.idle, golden: !def.boss && Math.random() < 1 / 40, sleeping: !def.boss && def.behavior === 'dorminhoco', amb: !def.boss && def.behavior === 'emboscada' ? 'hide' : null, disg: /deserto|vulcao|picos|grutas|caverna|torre|masmorra/.test(scr.biome || '') || (strHash(e.type) & 1) ? 'pedra' : 'planta', pd: null });
       });
       (scr.deco || []).forEach(d => ents.push(Object.assign({ kind: 'deco', solid: d.solid !== false, px: d.x * TS, py: d.y * TS, breakable: d.type === 'pot' && d.solid !== false }, d)));
       // arbustos e potes vivos (renascem a cada visita) e o brilho escondido (fica achado para sempre)
@@ -648,6 +648,22 @@
       });
     },
     // ---- Inimigos ----
+    // tile livre para um bicho parar (sem saídas, bordas, puzzles); fly: passa por água e arbustos baixos
+    enemyOk(e, x, y, fly) {
+      const ch = this.tileAt(x, y); if (ch === null) return false;
+      if (x <= 0 || y <= 0 || x >= COLS - 1 || y >= ROWS - 1) return false;
+      if ((this.scr.warps || []).some(w => w.x === x && w.y === y)) return false;
+      if ((this.scr.triggers || []).some(t => x >= t.x && x < t.x + (t.w || 1) && y >= t.y && y < t.y + (t.h || 1))) return false;
+      const pl = this.player; if (pl && pl.x === x && pl.y === y) return false;
+      if (this.ents.some(o => o !== e && !o.dead && o.x === x && o.y === y && !(fly && (o.kind === 'bush')))) return false;
+      if (fly) { if (ch === '~' || ch === '%') return true; return !Tiles.SOLID.has(ch) && ch !== 'D' && ch !== '^'; }
+      return !this.blocked(x, y, true) && ch !== '~';
+    },
+    // começa um passo (ou pulo de 2 casas, com arco visual)
+    enemyGo(e, nx, ny, jump) {
+      e.dir = nx > e.x ? 'right' : nx < e.x ? 'left' : ny > e.y ? 'down' : 'up';
+      e.x = nx; e.y = ny; e.moving = true; e.jumping = !!jump; e.jdist = jump ? Math.abs(nx * TS - e.px) + Math.abs(ny * TS - e.py) : 0;
+    },
     updateEnemies() {
       const pl = this.player, P = Game.p;
       for (const e of this.ents) {
@@ -662,38 +678,106 @@
         if (e.pop) e.pop--;
         if (e.moving) {
           const tx = e.x * TS, ty = e.y * TS;
-          const sp = e.flee ? 1.5 : 1;
+          const sp = e.jumping ? 1.6 : e.flee ? 1.5 : 1;
           e.px += Math.sign(tx - e.px) * Math.min(sp, Math.abs(tx - e.px)); e.py += Math.sign(ty - e.py) * Math.min(sp, Math.abs(ty - e.py));
-          if (e.px === tx && e.py === ty) e.moving = false;
+          if (e.jumping) { const rem = Math.abs(tx - e.px) + Math.abs(ty - e.py); e.lift = Math.sin(Math.max(0, Math.min(1, 1 - rem / (e.jdist || 32))) * Math.PI) * 9; }
+          if (e.px === tx && e.py === ty) { e.moving = false; e.jumping = false; e.lift = 0; }
           continue;
         }
-        if (this.busy || e.hidden) continue;
+        if (this.busy) continue;
+        const bh = e.bh, puz = !!this.scr.puzzle;
+        const dist = Math.abs(e.x - pl.x) + Math.abs(e.y - pl.y);
+        // cavador: afunda, fica de montinho, reaparece perto
+        if (e.dg) {
+          e.dg.t -= 1 / 60;
+          if (e.dg.ph === 'sink' && e.dg.t <= 0) { e.dg = { ph: 'under', t: 0.9 + Math.random() * 0.8 }; e.solid = false; }
+          else if (e.dg.ph === 'under' && e.dg.t <= 0) {
+            const c = [];
+            for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.abs(dx) + Math.abs(dy); if (d < 2 || d > 4) continue; const nx = e.x + dx, ny = e.y + dy; if (Math.abs(nx - e.home.x) > 5 || Math.abs(ny - e.home.y) > 4) continue; if (Math.abs(nx - pl.x) + Math.abs(ny - pl.y) < 2) continue; if (this.enemyOk(e, nx, ny, false)) c.push([nx, ny]); }
+            if (c.length) { const o = c[(Math.random() * c.length) | 0]; e.x = o[0]; e.y = o[1]; e.px = e.x * TS; e.py = e.y * TS; }
+            e.dg = { ph: 'rise', t: 0.35 }; e.solid = true; e.cool = 0.9;
+            Gfx.Particles.burst(e.px + 8, e.py + OY + 12, 8, { colors: ['#8a6a44', '#b08a5a'], speed: 0.9, g: 0.08, life: 18 });
+          }
+          else if (e.dg.ph === 'rise' && e.dg.t <= 0) e.dg = null;
+          continue;
+        }
+        if (e.hidden || bh === 'chefe') { if (bh === 'chefe' && !e.hidden && !e.stun && dist === 1 && !pl.moving && pl.inv <= 0) { this.encounter(e, false); return; } continue; }
         if (e.stun > 0) { e.stun -= 1 / 60; continue; }
+        // emboscada: disfarçado até a criança chegar a 2 casas; aí aparece com '!' e pula
+        if (e.amb === 'hide') {
+          if (isWeak(e)) { if (dist < 5) { e.amb = null; e.pop = 30; } continue; }
+          if (dist <= 2 && pl.inv <= 0) { e.amb = 'pop'; e.ambT = 22; e.pop = 28; Audio.sfx('encounter'); }
+          continue;
+        }
+        if (e.amb === 'pop') {
+          if (--e.ambT > 0) continue;
+          e.amb = null; e.cool = 0.3;
+          const c = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(d => [pl.x + d[0], pl.y + d[1]]).filter(t => this.enemyOk(e, t[0], t[1], false) && Math.abs(t[0] - e.x) + Math.abs(t[1] - e.y) <= 3).sort((p, q) => (Math.abs(p[0] - e.x) + Math.abs(p[1] - e.y)) - (Math.abs(q[0] - e.x) + Math.abs(q[1] - e.y)));
+          if (c.length) this.enemyGo(e, c[0][0], c[0][1], true);
+          continue;
+        }
+        // dorminhoco: parado com Zzz até a criança chegar a 3 casas
+        if (e.sleeping) {
+          if (dist <= 3 && pl.inv <= 0) { e.sleeping = false; e.pop = 28; e.cool = 0.5; Audio.sfx('cursor'); }
+          else continue;
+        } else if (bh === 'dorminhoco' && dist > 8 && !isWeak(e)) { e.sleeping = true; continue; }
         e.cool -= 1 / 60;
         // contato
-        if (Math.abs(e.x - pl.x) + Math.abs(e.y - pl.y) === 1 && !pl.moving && pl.inv <= 0 && !e.flee && !e.leaving) {
+        if (dist === 1 && !pl.moving && pl.inv <= 0 && (!e.flee || e.cornered) && !e.leaving) {
           if (e.cool < 0.6) { this.encounter(e, false); return; }
         }
         if (e.cool > 0) continue;
-        const dist = Math.abs(e.x - pl.x) + Math.abs(e.y - pl.y);
-        e.flee = isWeak(e) && dist < 5;
+        const weak = isWeak(e), fly = bh === 'voador' && !puz;
+        const fleeing = dist < (bh === 'timido' ? 6 : 5) && (weak || bh === 'timido');
+        e.flee = fleeing; e.cornered = false;
+        const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        const jumpy = bh === 'saltitante';
+        // tenta andar (ou pular 2 casas) na direção dx,dy
+        const tryMove = (dx, dy) => {
+          if (jumpy && !puz) { const mx = e.x + dx, my = e.y + dy, nx = e.x + dx * 2, ny = e.y + dy * 2; if (this.tileAt(mx, my) !== null && !(mx === pl.x && my === pl.y) && !this.entAt(mx, my, o => o.kind === 'enemy' && o !== e && !o.dead) && this.enemyOk(e, nx, ny, false)) { this.enemyGo(e, nx, ny, true); return true; } }
+          const nx = e.x + dx, ny = e.y + dy;
+          if (nx === pl.x && ny === pl.y) return false;
+          if (this.enemyOk(e, nx, ny, fly)) { this.enemyGo(e, nx, ny, false); return true; }
+          return false;
+        };
+        if (fleeing) {
+          const sx = Math.sign(e.x - pl.x), sy = Math.sign(e.y - pl.y);
+          const horiz = Math.abs(pl.x - e.x) > Math.abs(pl.y - e.y);
+          const order = [horiz ? [sx, 0] : [0, sy], horiz ? [0, sy || (Math.random() < 0.5 ? 1 : -1)] : [sx || (Math.random() < 0.5 ? 1 : -1), 0], horiz ? [0, -(sy || 1)] : [-(sx || 1), 0]].filter(d => d[0] || d[1]);
+          let moved = false;
+          for (const d of order) if (tryMove(d[0], d[1])) { moved = true; break; }
+          e.cool = 0.35 + (jumpy ? 0.25 : 0);
+          if (!moved) { e.cool = 0.25; if (bh === 'timido' && !weak && dist <= 2) e.cornered = true; }
+          if (bh === 'cavador' && !puz && !e.dg && dist < 3) { e.dg = { ph: 'sink', t: 0.4 }; }
+          continue;
+        }
+        if (bh === 'cavador' && !puz && !e.dg && Math.random() < (dist < 7 ? 0.35 : 0.12)) { e.dg = { ph: 'sink', t: 0.4 }; e.cool = 0.4; continue; }
+        if (bh === 'patrulheiro') {
+          if (!e.pd) { const h = this.enemyOk(e, e.x + 1, e.y, false) || this.enemyOk(e, e.x - 1, e.y, false); e.pd = h ? [1, 0] : [0, 1]; }
+          const far = Math.abs(e.x + e.pd[0] - e.home.x) > 3 || Math.abs(e.y + e.pd[1] - e.home.y) > 3;
+          if (far || !tryMove(e.pd[0], e.pd[1])) { e.pd = [-e.pd[0], -e.pd[1]]; if (!far && !tryMove(e.pd[0], e.pd[1])) e.cool = 0.5; }
+          if (e.cool <= 0) e.cool = 0.5 + Math.random() * 0.2;
+          continue;
+        }
+        if (bh === 'timido') { // longe da criança vagueia devagar
+          if (Math.random() < 0.5) { const d = D4[(Math.random() * 4) | 0]; if (Math.abs(e.x + d[0] - e.home.x) <= 3 && Math.abs(e.y + d[1] - e.home.y) <= 3) tryMove(d[0], d[1]); }
+          e.cool = 1.0 + Math.random() * 1.2; continue;
+        }
+        // saltitante, voador, cavador, dorminhoco acordado, emboscada revelada: perseguem de perto e vagam de longe
         let dx = 0, dy = 0;
         if (dist < 5 && pl.inv <= 0) {
           const sx = Math.sign(pl.x - e.x), sy = Math.sign(pl.y - e.y);
           if (Math.abs(pl.x - e.x) > Math.abs(pl.y - e.y)) dx = sx; else dy = sy;
-          if (e.flee) { dx = -dx; dy = -dy; }
-          e.cool = e.flee ? 0.35 : 0.55 + Math.random() * 0.3;
+          e.cool = (jumpy ? 0.9 : 0.55) + Math.random() * 0.3;
+          if (dist === 2 && jumpy) { dx = Math.sign(pl.x - e.x); dy = dx ? 0 : Math.sign(pl.y - e.y); }
         } else {
-          const r = Math.random();
-          if (r < 0.6) { const d = [[1, 0], [-1, 0], [0, 1], [0, -1]][(Math.random() * 4) | 0]; dx = d[0]; dy = d[1]; }
+          if (Math.random() < 0.6) { const d = D4[(Math.random() * 4) | 0]; dx = d[0]; dy = d[1]; }
           if (Math.abs(e.x + dx - e.home.x) > 4 || Math.abs(e.y + dy - e.home.y) > 3) { dx = 0; dy = 0; }
-          e.cool = 0.8 + Math.random() * 1.2;
+          e.cool = (jumpy ? 1.2 : 0.8) + Math.random() * 1.2;
         }
         if (dx || dy) {
-          const nx = e.x + dx, ny = e.y + dy;
-          e.dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up';
-          if (nx === pl.x && ny === pl.y) { if (!e.flee) { this.encounter(e, false); return; } continue; }
-          if (!this.blocked(nx, ny, true) && this.tileAt(nx, ny) !== '~') { e.x = nx; e.y = ny; e.moving = true; }
+          if (e.x + dx === pl.x && e.y + dy === pl.y) { this.encounter(e, false); return; }
+          tryMove(dx, dy);
         }
       }
     },
@@ -708,6 +792,7 @@
       Audio.sfx('star'); UI.toast('Libertou! +' + xp + ' XP', UI.icon('estrela'));
       const ups = Game.gainXP(xp); if (ups.length) this.run(async G => { await G.levelUps(ups); });
       P.album[e.type] = (P.album[e.type] || 0) + 1;
+      if (e.golden) { P.albumGold = P.albumGold || {}; P.albumGold[e.type] = 1; }
     },
     encounter(e, first) {
       if (this.busy || this.spiral || e.leaving) return;
@@ -717,7 +802,7 @@
       Engine.flash = 0.8; Engine.flashColor = '#ffffff';
       this.spiral = { t: 0, done: () => {
         const list = [e.type].concat(e.group || []);
-        Battle.start(list.map(t => ({ type: t, lvl: e.lvl })), { first, region: this.scr.regionNum, biome: this.scr.biome }).then(res => {
+        Battle.start(list.map((t, i) => ({ type: t, lvl: e.lvl, golden: i === 0 && !!e.golden })), { first, region: this.scr.regionNum, biome: this.scr.biome }).then(res => {
           this.busy = false;
           this.afterBattle(e, res);
         });
@@ -1054,14 +1139,31 @@
         }
         case 'enemy': {
           if (e.hidden) { if (Math.random() < 0.02) Gfx.Particles.burst(x + 8 - ox, y + 6 - Y + OY, 2, { color: '#78c24a', speed: 0.6, g: 0.05, life: 15 }); break; }
-          shadow(12);
-          let spr = window.Creatures && Creatures.defs[e.type] ? Creatures.map(e.type, Math.floor(e.anim * 4) % 2) : Battle.placeholderSmall(e.type);
+          const fl = e.bh === 'voador' ? 1 : 0;
+          if (e.amb === 'hide') { shadow(12); drawDisguise(ctx, x, y, e.disg, Engine.t); break; }
+          if (e.dg && e.dg.ph !== 'rise' && !(e.dg.ph === 'sink' && e.dg.t > 0.2)) { drawMound(ctx, x, y, e.dg.ph === 'under' ? 1 : 0.5, Engine.t); break; }
+          shadow(fl ? 8 : 12);
+          const fr = Math.floor(e.anim * 4) % 2;
+          let spr = window.Creatures && Creatures.defs[e.type] ? Creatures.map(e.type, fr) : Battle.placeholderSmall(e.type);
+          if (e.golden && window.Creatures && Creatures.golden) { const g = Creatures.golden(e.type, fr, 'map'); if (g) spr = g; }
+          else if (spr) spr = Battle.mistify(spr, 'm' + e.type + fr);
           if (spr) {
-            spr = Battle.mistify(spr, 'm' + e.type + Math.floor(e.anim * 4) % 2);
             if (e.dir === 'left') spr = flipC(spr);
-            const hop = e.moving ? -1 : 0;
-            ctx.drawImage(spr, Math.round(x + 8 - spr.width / 2), y + 16 - spr.height + hop);
+            let oy = e.moving && !e.jumping ? -1 : 0, ox2 = 0;
+            if (e.jumping) oy -= Math.round(e.lift || 0);
+            else if (fl) oy -= 5 + Math.round(Math.sin(e.anim * 5) * 1.5);
+            else if (e.sleeping) oy += 1;
+            else if (e.idle === 'quique' && !e.moving) oy -= Math.abs(Math.sin(e.anim * 4)) > 0.85 ? 1 : 0;
+            else if (e.idle === 'flutua') oy -= 2 + Math.round(Math.sin(e.anim * 3));
+            else if (e.idle === 'treme' && !e.moving) ox2 = Math.sin(e.anim * 30) > 0 ? 1 : 0;
+            let dw = spr.width, dh = spr.height;
+            if (e.dg && e.dg.ph === 'rise') { const k = 1 - e.dg.t / 0.35; dh = Math.max(2, Math.round(spr.height * k)); }
+            if (e.dg && e.dg.ph === 'sink') { dh = Math.max(2, Math.round(spr.height * Math.min(1, e.dg.t / 0.2))); }
+            ctx.drawImage(spr, Math.round(x + 8 - dw / 2) + ox2, y + 16 - dh + oy, dw, dh);
+            if (e.dg && (e.dg.ph === 'rise' || e.dg.ph === 'sink')) drawMound(ctx, x, y, 0.6, Engine.t);
           }
+          if (e.golden && Math.random() < 0.06) Gfx.Particles.burst(x + 8 - ox, y + 6 - Y + OY, 1, { colors: ['#fff6a0', '#ffffff'], speed: 0.4, g: -0.02, life: 20 });
+          if (e.sleeping) { const k = Math.floor(Engine.t * 1.5) % 3; Font.draw(ctx, 'Z'.repeat(k + 1), x + 9, y - 8 - k * 2, '#ffffff', '#241a30'); }
           if (e.pop > 0) Font.draw(ctx, '!', x + 6, y - 14, '#e85a5a', '#241a30');
           if (e.flee) Font.draw(ctx, '…', x + 4, y - 12, '#ffffff', '#241a30');
           if (e.stun > 0) Font.draw(ctx, '★', x + 4, y - 14, '#ffd84a', '#241a30');
@@ -1198,6 +1300,24 @@
   function flipC(c) { let f = flipCache.get(c); if (!f) { f = Gfx.flipCanvas(c); flipCache.set(c, f); } return f; }
 
   // ---------- Desenho de objetos ----------
+  function drawDisguise(ctx, x, y, kind, t) {
+    if (kind === 'pedra') {
+      ctx.fillStyle = '#4a4458'; ctx.fillRect(x + 2, y + 8, 12, 8); ctx.fillRect(x + 4, y + 6, 8, 2);
+      ctx.fillStyle = '#8a849a'; ctx.fillRect(x + 3, y + 8, 10, 6); ctx.fillRect(x + 5, y + 6, 6, 2);
+      ctx.fillStyle = '#b4aec4'; ctx.fillRect(x + 5, y + 7, 4, 1); ctx.fillRect(x + 4, y + 9, 2, 2);
+    } else {
+      const w = Math.round(Math.sin(t * 3)) ;
+      ctx.fillStyle = '#2a6a32'; ctx.fillRect(x + 2, y + 9, 12, 7); ctx.fillRect(x + 4 + w, y + 6, 8, 3);
+      ctx.fillStyle = '#4aa84a'; ctx.fillRect(x + 3, y + 9, 10, 6); ctx.fillRect(x + 5 + w, y + 7, 6, 2);
+      ctx.fillStyle = '#8ae06a'; ctx.fillRect(x + 5, y + 10, 3, 1); ctx.fillRect(x + 9 + w, y + 7, 2, 1);
+    }
+  }
+  function drawMound(ctx, x, y, k, t) {
+    ctx.fillStyle = '#5a4128'; ctx.fillRect(x + 3, y + 12, 10, 4); ctx.fillRect(x + 5, y + 10, 6, 2);
+    ctx.fillStyle = '#8a6a44'; ctx.fillRect(x + 4, y + 12, 8, 3); ctx.fillRect(x + 6, y + 10, 4, 2);
+    ctx.fillStyle = '#b08a5a'; ctx.fillRect(x + 6, y + 10, 2, 1);
+    if (k >= 1 && Math.floor(t * 6) % 2) { ctx.fillStyle = '#8a6a44'; ctx.fillRect(x + 2, y + 9, 1, 1); ctx.fillRect(x + 13, y + 8, 1, 1); }
+  }
   function drawChest(ctx, x, y, open, big) {
     const R = big ? Gfx.ramp(350, 60, 45) : Gfx.ramp(28, 60, 40), G = Gfx.ramp(45, 85, 55);
     ctx.fillStyle = 'rgba(30,20,60,0.3)'; ctx.fillRect(x + 1, y + 12, 14, 4);

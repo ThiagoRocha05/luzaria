@@ -257,6 +257,22 @@
         '~~~~~~~~~~~~~~~~~~~~~~~~',
       ],
       at: { '21,3': { loot: 'equip+' }, '13,10': { item: 'cristal' } },
+      triggers: [{ x: 10, y: 3, w: 4, h: 1, once: 'chuvisca_frag_r4', run: async G => {
+        G.world.ents.push({ kind: 'npc', id: 'chuv_frag2', name: 'Rainha Chuvisca', sprite: 'chuvisca', x: 15, y: 5, px: 15 * 16, py: 5 * 16, dir: 'left', solid: true, anim: 0 });
+        await G.pipoca('Olha, ela está com uma concha no ouvido!');
+        await G.say('Rainha Chuvisca', 'O mar conta de festas. Com música e bolo.', { sprite: 'chuvisca' });
+        await G.say('Rainha Chuvisca', 'Eu nunca fui chamada pra nenhuma. Nem uma.', { sprite: 'chuvisca' });
+        const c = await G.choice('O que você faz?', [{ label: 'Chamar pra uma festa', icon: 'estrela', hue: 48 }, { label: 'Ficar quiet{o|a}', icon: 'fugir', hue: 215 }]);
+        if (c === 0) {
+          G.kind(2); G.sfx('star');
+          await G.say('Rainha Chuvisca', 'Uma festa? Comigo? ...Hihi. Não. Quer dizer, quem sabe.', { sprite: 'chuvisca' });
+          await G.pipoca('Ela sorriu! Eu vi! Foi rapidinho, mas eu vi!');
+        } else {
+          await G.say('Rainha Chuvisca', 'Esquece. Não ouvi nada de bom mesmo.', { sprite: 'chuvisca' });
+          await G.pipoca('Um dia a gente chama ela. Combinado?');
+        }
+        await G.walkNpc('chuv_frag2', 'rrrrrr', 0.14); G.removeNpc('chuv_frag2');
+      } }],
       enemies: [{ type: 'agua_viva', x: 7, y: 3, lvl: 18 }, { type: 'caranguejinho', x: 17, y: 4, lvl: 18 }, { type: 'ostra_brava', x: 20, y: 9, lvl: 19 }],
       npcs: [
         { id: 'vo_lenta', ...vo, x: 5, y: 8, talk: async G => {

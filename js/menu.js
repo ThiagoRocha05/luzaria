@@ -39,7 +39,7 @@
         TABS.forEach((tb, i) => { const w = i === this.tab ? TAB_W + 8 + Font.width(tb.label) : TAB_W; out.push({ x, w }); x += w + 3; });
         return out;
       },
-      setTab(i) { if (i === this.tab) return; this.tab = i; this.page = 0; this.selItem = null; this.tabT = 0; Audio.sfx('cursor'); },
+      setTab(i) { if (i === this.tab) return; this.tab = i; this.page = 0; this.selItem = null; this.albumSel = null; this.tabT = 0; Audio.sfx('cursor'); },
       update() {
         this.t++; this.tabT++;
         const tgt = this.tabRects();
@@ -350,13 +350,24 @@
       },
       // ---- Álbum ----
       albumIds() { return Object.keys(Data.ENEMIES).filter(id => id !== 'cogumelinho'); },
+      albumRect(i) { return { x: CX + (i % 9) * 40 + 2, y: CY + 24 + Math.floor(i / 9) * 34, w: 37, h: 32 }; },
+      regionOf(id) {
+        const n = (Data.ENEMIES[id] || {}).region; if (!n) return 'Várias terras';
+        const l = Object.values(REGIONS).filter(r => r.num === n);
+        const r = l.find(q => !/^masmorra|^grutas|^torre/.test(q.biome || '')) || l[0];
+        return r ? r.name : 'Várias terras';
+      },
       u_album() {
+        if (this.albumSel) { if (Input.anyTap()) { this.albumSel = null; Audio.sfx('back'); } return; }
+        const P = Game.p, idsAll = this.albumIds();
+        idsAll.slice(this.apage * 36, this.apage * 36 + 36).forEach((id, i) => { if (P.album[id] && Input.takeTap(this.albumRect(i))) { this.albumSel = id; this.albumT = 0; Audio.sfx('ok'); } });
         const pages = Math.ceil(this.albumIds().length / 36);
         if (Input.takeTap({ x: CX + CW - 66, y: CY - 2, w: 30, h: 24 }) && this.apage > 0) { this.apage--; Audio.sfx('cursor'); }
         if (Input.takeTap({ x: CX + CW - 32, y: CY - 2, w: 30, h: 24 }) && this.apage < pages - 1) { this.apage++; Audio.sfx('cursor'); }
       },
       r_album(ctx, x, y, w, h) {
         const P = Game.p, ids = this.albumIds();
+        if (this.albumSel) { this.drawFicha(ctx, x, y, w, h, this.albumSel); return; }
         const got = ids.filter(i => P.album[i]).length, pages = Math.ceil(ids.length / 36);
         Font.draw(ctx, `Bichinhos libertados: ${got}/${ids.length}`, x + 2, y + 3, T(), TS2());
         UI.rr(ctx, x + 170, y + 5, 100, 7, 1, '#241a30'); ctx.fillStyle = '#5ac85a'; ctx.fillRect(x + 171, y + 6, Math.round(98 * got / ids.length), 5);
@@ -375,7 +386,33 @@
             ctx.drawImage(c, Math.round(bx + 18 - c.width * s / 2), Math.round(by + 22 - c.height * s), Math.round(c.width * s), Math.round(c.height * s));
           }
           Font.drawCentered(ctx, on ? 'x' + on : '?', bx + 18, by + 21, on ? '#6a6080' : '#a8a0b8');
+          if (on && P.albumGold && P.albumGold[id]) Font.draw(ctx, '★', bx + 26, by + 1, '#e8a800', '#fff6c0');
         });
+      },
+      // ficha do bichinho: retrato grande, nome, elemento, onde vive e a história
+      drawFicha(ctx, x, y, w, h, id) {
+        const P = Game.p, d = Data.ENEMIES[id], gold = !!(P.albumGold && P.albumGold[id]);
+        this.albumT = (this.albumT || 0) + 1;
+        UI.rr(ctx, x, y, w, h - 4, 4, '#241a30'); UI.rr(ctx, x + 1, y + 1, w - 2, h - 6, 3, '#fffaf0');
+        UI.rr(ctx, x + 6, y + 8, 112, 112, 3, gold ? '#fff0b0' : '#e8e0f4');
+        let c = (window.Creatures && (Creatures.portrait(id) || Creatures.battle(id, 0))) || null;
+        if (gold && Creatures.golden && (this.albumT >> 6) % 2) c = Creatures.golden(id, 0, 'portrait') || c;
+        if (c) {
+          const sc = Math.min(104 / c.width, 104 / c.height), dw = Math.round(c.width * sc), dh = Math.round(c.height * sc), bob = Math.round(Math.sin(this.albumT / 14) * 2);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(c, x + 62 - dw / 2, y + 116 - dh + bob, dw, dh);
+        }
+        if (gold) { for (let i = 0; i < 4; i++) { const a = this.albumT / 20 + i * 1.6; UI.twinkle(ctx, Math.round(x + 62 + Math.cos(a) * 48), Math.round(y + 64 + Math.sin(a * 1.3) * 46), 2, '#e8a800'); } }
+        const tx = x + 128;
+        Font.draw(ctx, d.name, tx, y + 10, T(), TS2(), 2);
+        const el = d.elem && Data.ELEMS[d.elem];
+        if (d.elem) { ctx.drawImage(UI.icon(d.elem), tx, y + 32); Font.draw(ctx, el.name, tx + 20, y + 36, el.color === '#ffd84a' ? '#a87a00' : '#5a4a80'); }
+        Font.draw(ctx, d.boss ? 'Chefe' : 'Bichinho', tx + 80, y + 36, '#8a8098');
+        Font.draw(ctx, 'Onde vive: ' + this.regionOf(id), tx, y + 54, '#6a6080');
+        Font.wrap(d.lore || '', w - 140).slice(0, 5).forEach((l, i) => Font.draw(ctx, l, tx, y + 72 + i * 13, '#3a2a50'));
+        if (gold) { Font.draw(ctx, '★', tx, y + h - 34, '#e8a800', '#fff6c0', 2); Font.draw(ctx, 'Você já viu o Dourado!', tx + 20, y + h - 30, '#a87a00'); }
+        else Font.draw(ctx, 'Existe um Dourado raro...', tx, y + h - 30, '#a8a0b8');
+        Font.draw(ctx, 'Toque para voltar', x + 8, y + h - 16, '#8a8098');
       },
       // ---- Medalhas ----
       medRect(i) { return { x: CX + 2 + (i % 8) * 45, y: CY + 18 + Math.floor(i / 8) * 44, w: 42, h: 42 }; },

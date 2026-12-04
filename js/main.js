@@ -475,7 +475,7 @@
   // ---------- Boot ----------
   Voice.init();
   Engine.touchRole = p => { const top = Engine.top(); return top && top.touchRole ? top.touchRole(p) : 'tap'; };
-  Engine.drawTouchControls = null;
+  Engine.drawTouchControls = window.Tutorial ? Tutorial.draw : null;
   window.Title = Title; window.SaveSelect = SaveSelect; window.Creator = Creator; window.NameEntry = NameEntry;
   Engine.start();
   Engine.push(Title.create());

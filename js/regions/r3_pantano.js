@@ -333,6 +333,22 @@
         for (let i = 0; i < o.length; i++) if (o[i] !== want[i]) return 'reset';
         return o.length === 4;
       },
+      triggers: [{ x: 10, y: 8, w: 4, h: 1, once: 'chuvisca_frag_r3', run: async G => {
+        G.world.ents.push({ kind: 'npc', id: 'chuv_frag', name: 'Rainha Chuvisca', sprite: 'chuvisca', x: 15, y: 5, px: 15 * 16, py: 5 * 16, dir: 'left', solid: true, anim: 0 });
+        await G.pipoca('Shhh! Tem alguém sentada ali, olhando os lírios.');
+        await G.say('Rainha Chuvisca', 'Até os lírios fecham quando eu chego. Todos.', { sprite: 'chuvisca' });
+        const c = await G.choice('O que você faz?', [{ label: 'Oferecer um lírio', icon: 'coracao', hue: 330 }, { label: 'Deixar em paz', icon: 'fugir', hue: 215 }]);
+        if (c === 0) {
+          G.kind(2); G.sfx('heal');
+          await G.say('Rainha Chuvisca', 'Pra mim? Por quê? Eu sou a vilã.', { sprite: 'chuvisca' });
+          await G.pipoca('Porque você parece precisar de um amigo.');
+          await G.say('Rainha Chuvisca', '...Hunf. Fica na lagoa então. Eu não vi nada.', { sprite: 'chuvisca' });
+        } else {
+          await G.say('Rainha Chuvisca', 'Isso. Ninguém fica. Eu já sei.', { sprite: 'chuvisca' });
+          await G.pipoca('Ela disse isso baixinho. Dá um aperto.');
+        }
+        await G.walkNpc('chuv_frag', 'rrrrrr', 0.14); G.removeNpc('chuv_frag');
+      } }],
       onEnter: async G => { if (G.flag('solved:pantano:1,-1')) { G.world.map[4][11] = '='; G.world.map[4][12] = '='; G.world.redrawTile(0, 0); } },
       onSolve: async G => {
         G.sfx('puzzle'); G.shake(3);

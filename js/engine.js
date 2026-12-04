@@ -92,10 +92,14 @@
     pressed: k => !!pressed[k],
     consume: k => { pressed[k] = false; },
     taps: () => taps,
-    takeTap(rect) { // retorna true e consome se algum toque caiu no retângulo
+    takeTap(rect) { // retorna true e consome se algum toque caiu no retângulo (área mínima de 44 px reais)
+      const m = 44 / (Engine.scale || 1);
+      let { x, y, w, h } = rect;
+      if (w < m) { x -= (m - w) / 2; w = m; }
+      if (h < m) { y -= (m - h) / 2; h = m; }
       for (let i = 0; i < taps.length; i++) {
         const t = taps[i];
-        if (t.x >= rect.x && t.x < rect.x + rect.w && t.y >= rect.y && t.y < rect.y + rect.h) { taps.splice(i, 1); return true; }
+        if (t.x >= x && t.x < x + w && t.y >= y && t.y < y + h) { taps.splice(i, 1); return true; }
       }
       return false;
     },

@@ -290,6 +290,7 @@
       this.opts = opts; this.resolve = resolve;
       this.biome = opts.biome || 'vale';
       this.enemies = list.map((e, i) => this.makeEnemy(e.type, e.lvl, i));
+      this.enemies.forEach((e, i) => { if (list[i].golden && !e.boss) { e.golden = true; e.coins *= 3; } });
       this.layout();
       const P = Game.p, st = Game.stats();
       this.st = st;
@@ -316,6 +317,7 @@
     },
     sprite(e, frame) {
       if (!window.Creatures || !Creatures.defs[e.type]) return placeholder(e.type);
+      if (e.golden && Creatures.golden) { const g = Creatures.golden(e.type, frame, 'battle'); if (g) return g; }
       const c = e.type === 'chuvisca' ? Creatures.battle(e.type, frame, e.mood || 'brava') : Creatures.battle(e.type, frame);
       return e.freed || e.type === 'chuvisca' ? c : mistify(c, 'b' + e.type + frame + (e.mood || ''));
     },
@@ -326,7 +328,12 @@
       Tween.to(this.hero, { x: 0 }, 0.5, 'outQuad');
       this.enemies.forEach(e => { Tween.to(e, { x: e.tx }, 0.5, 'outQuad'); });
       await wait(0.55);
-      const names = this.enemies.filter(e => !e.decoy).map(e => e.name);
+      // grito curto de cada bicho (balão); com a narração em "tudo" a voz também fala
+      const crier = this.enemies.filter(e => !e.decoy && !e.boss && Data.ENEMIES[e.type] && Data.ENEMIES[e.type].cry);
+      crier.forEach(e => { e.cryT = 1.1; e.cryTxt = Data.ENEMIES[e.type].cry; });
+      if (crier.length && window.Voice && Voice.mode === 'tudo') Voice.say(crier[0].cryTxt, 1.2);
+      if (this.enemies.some(e => e.golden)) { Audio.sfx('star'); this.sparkle(this.enemies.find(e => e.golden).x, this.enemies.find(e => e.golden).ty - 30, ['#fff6a0', '#ffd84a', '#ffffff']); }
+      const names = this.enemies.filter(e => !e.decoy).map(e => e.golden ? e.name + ' Dourado' : e.name);
       const uniq = [...new Set(names)];
       await this.say(this.boss ? `${uniq[0]} quer lutar!` : (names.length > 1 ? `${uniq.join(' e ')} apareceram!` : `${names[0]} apareceu!`), true);
       if (this.opts.first) { await this.say('Ataque surpresa! Você começa!'); const e = this.alive()[0]; if (e) { this.damageEnemy(e, Math.max(1, Math.round(e.maxhp * 0.12)), false); await wait(0.4); } }
@@ -853,21 +860,28 @@
       e.dead = true;
       if (e.decoy) { Audio.sfx('back'); this.poof(e, ['#d0c8e8', '#ffffff']); this.puffFx(e); Tween.to(e, { alpha: 0 }, 0.3); await wait(0.3); e.removed = true; this.layout(); this.alive().forEach(o => Tween.to(o, { x: o.tx }, 0.3)); return; }
       e.hidden = false; e.hideK = 0; e.shieldElem = null; e.atkAnim = null;
-      // incha e faz "puf": a névoa sai e o bichinho fica livre
-      Tween.to(e, { sq: 1 }, 0.16, 'outQuad');
-      await wait(0.16);
-      Audio.sfx('magic');
+      // libertação curta (menos de 1,2 s, qualquer toque pula): incha, PUF, fica colorido, pulinho feliz e sai saltitando
+      let skipped = false, skipRes = null;
+      this.freeSkip = () => { skipped = true; if (skipRes) skipRes(); };
+      const sw = s => skipped ? Promise.resolve() : new Promise(r => { skipRes = r; Tween.wait(s, r); });
+      Tween.to(e, { sq: 1 }, 0.12, 'outQuad');
+      await sw(0.12);
+      Audio.sfx('liberta');
       this.puffFx(e);
       this.poof(e, ['#b0a0d8', '#8a7ab8', '#e0d8f0']);
       this.num(e.x, e.ty - 54, 'PUF!', '#ffffff');
       Engine.flash = Math.max(Engine.flash, 0.2); Engine.flashColor = '#ffffff';
-      e.freed = true; e.sq = -0.4; Tween.to(e, { sq: 0 }, 0.3, 'outBack');
-      await wait(0.35);
+      e.freed = true; e.sq = -0.4; Tween.to(e, { sq: 0 }, 0.2, 'outBack');
+      const P = Game.p;
+      P.album[e.type] = (P.album[e.type] || 0) + 1;
+      if (e.golden) { P.albumGold = P.albumGold || {}; P.albumGold[e.type] = 1; }
       this.poof(e, ['#ff8ac8', '#8ae8ff', '#ffe04a', '#9aff8a']);
       e.hop = 1;
-      Game.p.album[e.type] = (Game.p.album[e.type] || 0) + 1;
-      if (!e.boss) { this.setTag(`${e.name} está livre!`, '#9aff8a'); await wait(0.25); }
-      Tween.to(e, { x: W + 60 }, 0.8, 'inQuad', () => { e.removed = true; });
+      if (!e.boss) this.setTag(e.golden ? `${e.name} Dourado está livre!` : `${e.name} está livre!`, e.golden ? '#ffd84a' : '#9aff8a');
+      e.jy = 0; Tween.to(e, { jy: -16 }, 0.1, 'outQuad', () => Tween.to(e, { jy: 0 }, 0.1, 'inQuad'));
+      await sw(0.22);
+      await new Promise(r => { skipRes = r; if (skipped) return r(); Tween.to(e, { x: W + 60 }, 0.55, 'inQuad', r); });
+      e.removed = true; this.freeSkip = null;
     },
     // ---------- Pipoca ----------
     async pipocaPhase() {
@@ -1284,6 +1298,8 @@
         if (w && !e.weakOn) { e.weakOn = true; Audio.sfx('perfect'); this.num(e.x, e.ty - 90, 'AGORA!', '#ffd84a'); this.sparkle(e.x, e.ty - 40, ['#ffe04a', '#ffffff', '#ff8a3a']); }
         else if (!w) e.weakOn = false;
       }
+      if (this.freeSkip && (Input.pressed('a') || Input.anyTap())) this.freeSkip();
+      for (const e of this.enemies) if (e.cryT > 0) e.cryT -= 1 / 60;
       if (this.vic) { this.updateVictory(); return; }
       if (this.msgShown < this.msg.length) this.msgShown += 2;
       // AUTO sempre disponível
@@ -1418,8 +1434,16 @@
         if (e.removed) continue;
         const a = e.atkAnim;
         let spr = this.sprite(e, e.lunge > 0.5 || (a && a.p > 0.25) ? 2 : frame);
-        const bob = e.freed ? -Math.abs(Math.sin(this.t * 10)) * 6 : 0;
+        const bob = (e.freed ? -Math.abs(Math.sin(this.t * 10)) * 6 : 0) + (e.jy || 0);
         let ox = -e.lunge * 18 + e.rec * 10, oy = e.lunge * 6 - e.rec * 3, jump = 0;
+        // animação de espera própria da espécie (quique, flutua, treme, balanca)
+        if (!e.boss && !e.dead && !e.freed && !e.hidden && !e.hideK && !e.charging && !a && !e.decoy) {
+          const idl = (Data.ENEMIES[e.type] || {}).idle, ph = this.t + e.i * 0.7;
+          if (idl === 'quique') { oy -= Math.round(Math.abs(Math.sin(ph * 4.2)) * 5); jump = Math.round(Math.abs(Math.sin(ph * 4.2)) * 5); }
+          else if (idl === 'flutua') { oy -= 5 + Math.round(Math.sin(ph * 2.4) * 3); jump = 8; }
+          else if (idl === 'treme') ox += Math.sin(ph * 38) > 0 ? 1 : -1;
+          else if (idl === 'balanca') ox += Math.round(Math.sin(ph * 2.6) * 2);
+        }
         if (a) { this.atkOffset(a, O); ox += O.x; oy += O.y; jump = O.j; }
         if (this.hitstop > 0 && e.flash > 0) ox += this.hitstop % 2 ? 2 : -2;
         if (e.charging && !e.dead && Engine.frame % 4 < 2) ox += 1;
@@ -1448,6 +1472,8 @@
           ctx.globalAlpha = 1;
           ctx.drawImage(UI.icon(e.shieldElem), Math.round(e.x + ox + rx - 10), Math.round(cy - ry - 2));
         }
+        if (e.golden && !e.dead) { for (let i = 0; i < 4; i++) { const an = this.t * 2.4 + i * 1.6; ctx.fillStyle = i % 2 ? '#ffffff' : '#fff6a0'; const sx = Math.round(e.x + Math.cos(an) * (dw / 2 + 4)), sy = Math.round(e.ty - dh / 2 + Math.sin(an * 1.3) * (dh / 2)); ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3); } }
+        if (e.cryT > 0 && e.cryTxt && !e.dead) { const tw = Font.width(e.cryTxt) + 8, bx = Math.max(2, Math.min(W - tw - 2, Math.round(e.x - tw / 2))), by = y0 - 18 - Math.round((1 - Math.min(1, e.cryT * 4)) * 0 ); ctx.globalAlpha = Math.min(1, e.cryT * 4); UI.rr(ctx, bx, by, tw, 13, 3, '#241a30'); UI.rr(ctx, bx + 1, by + 1, tw - 2, 11, 2, '#ffffff'); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(e.x) - 2, by + 12, 4, 2); Font.draw(ctx, e.cryTxt, bx + 4, by + 3, '#241a30'); ctx.globalAlpha = 1; }
         if (e.shiny && !e.dead) { for (let i = 0; i < 3; i++) { const an = this.t * 3 + i * 2.1; ctx.fillStyle = '#fff6a0'; ctx.fillRect(Math.round(e.x + Math.cos(an) * 18), Math.round(e.ty - 20 + Math.sin(an) * 14), 2, 2); } }
         if (e.shell && !e.dead) Font.draw(ctx, '▲', x + dw - 6, y0 - 4, '#8ad8ff', '#241a30');
         if (e.charging && !e.dead) { const k = Math.sin(this.t * 12) > 0; Font.draw(ctx, '!!', x + dw / 2 - 4, y0 - 14, k ? '#ff5a5a' : '#ffd84a', '#241a30'); }

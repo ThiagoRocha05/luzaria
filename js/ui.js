@@ -1,7 +1,7 @@
 // Interface: caixas de diálogo, escolhas, avisos, ícones, botões de toque e menus.
 (function () {
   const W = Engine.W, H = Engine.H;
-  const TEXT = '#2b2340', TEXT_SH = '#c8c0d8';
+  const TEXT = '#2b2340', TEXT_SH = '#b4a8d0';
 
   // ---------- Ícones (12x12) desenhados por código ----------
   const iconCache = {};
@@ -691,21 +691,65 @@
 
   // ---------- Controles de toque na tela ----------
   const TC = { aBtn: { x: W - 40, y: H - 46, r: 21 }, bBtn: { x: W - 84, y: H - 24, r: 15 }, menuBtn: { x: W - 22, y: 2, w: 20, h: 16 } };
+  // contexto do botão A: o que ele faz agora (falar, abrir, atacar, pegar)
+  function touchContext() {
+    const Wd = window.World;
+    if (!Wd || Engine.top() !== Wd || !Wd.player || !Wd.ents || !Wd.entAt) return 'atacar';
+    const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[Wd.player.dir];
+    if (!d) return 'atacar';
+    const e = Wd.entAt(Wd.player.x + d[0], Wd.player.y + d[1], o => !o.dead && o.kind !== 'plate' && o.kind !== 'sunflower' && o.kind !== 'hidden');
+    if (!e) return 'atacar';
+    switch (e.kind) {
+      case 'npc': case 'sign': case 'fountain': return 'falar';
+      case 'chest': return e.open ? 'atacar' : 'abrir';
+      case 'lockdoor': return 'abrir';
+      case 'pickup': case 'drop': case 'lever': case 'mirror': return 'pegar';
+      default: return 'atacar';
+    }
+  }
+  // ícones do A desenhados por código: contorno escuro + preenchimento claro
+  function drawAIcon(ctx, kind, cx, cy) {
+    const shape = (fill, lw, stroke) => {
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = stroke;
+      const P = new Path2D();
+      if (kind === 'falar') { P.roundRect(cx - 8, cy - 8, 16, 11, 3); P.moveTo(cx - 4, cy + 3); P.lineTo(cx - 6, cy + 8); P.lineTo(cx + 1, cy + 3); }
+      else if (kind === 'abrir') { P.moveTo(cx - 8, cy + 7); P.lineTo(cx - 8, cy - 1); P.arc(cx, cy - 1, 8, Math.PI, 0); P.lineTo(cx + 8, cy + 7); P.closePath(); }
+      else if (kind === 'pegar') { P.roundRect(cx - 6, cy - 1, 12, 9, 3); for (let i = 0; i < 4; i++) { P.moveTo(cx - 4.5 + i * 3, cy - 1); P.lineTo(cx - 4.5 + i * 3, cy - 7); } P.moveTo(cx - 6, cy + 3); P.lineTo(cx - 9, cy - 1); }
+      else { P.moveTo(cx - 6, cy + 6); P.lineTo(cx + 7, cy - 7); P.moveTo(cx - 6, cy + 1); P.lineTo(cx - 1, cy + 6); P.moveTo(cx - 7, cy + 8); P.lineTo(cx - 5, cy + 6); }
+      if (fill && kind !== 'atacar' && kind !== 'pegar') { ctx.fillStyle = fill; ctx.fill(P); }
+      ctx.stroke(P);
+    };
+    shape('#ffffff', 4, '#241a30'); shape('#ffffff', 2, '#ffffff');
+    if (kind === 'falar') { ctx.fillStyle = '#c03a3a'; for (let i = -1; i <= 1; i++) ctx.fillRect(cx + i * 4 - 1, cy - 4, 2, 2); }
+    if (kind === 'abrir') { ctx.fillStyle = '#f0c040'; ctx.fillRect(cx - 2, cy + 1, 4, 4); ctx.strokeStyle = '#241a30'; ctx.lineWidth = 1; ctx.strokeRect(cx - 2, cy + 1, 4, 4); }
+  }
   function drawTouch(ctx, opts = {}) {
     if (!Input.usingTouch) return;
-    const pad = Input.pad;
-    ctx.globalAlpha = 0.35;
+    const pad = Input.pad, TAU = Math.PI * 2;
+    ctx.save(); ctx.globalAlpha = 0.6;
     const cx = pad.active ? pad.cx : 52, cy = pad.active ? pad.cy : H - 52;
-    ctx.fillStyle = '#141018'; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e8e4f0';
-    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { ctx.beginPath(); ctx.moveTo(cx + dx * 26, cy + dy * 26); ctx.lineTo(cx + dx * 16 + dy * 6, cy + dy * 16 + dx * 6); ctx.lineTo(cx + dx * 16 - dy * 6, cy + dy * 16 - dx * 6); ctx.fill(); }
-    if (pad.active) { const d = Math.min(18, Math.hypot(pad.dx, pad.dy)), a = Math.atan2(pad.dy, pad.dx); ctx.beginPath(); ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 10, 0, Math.PI * 2); ctx.fill(); }
+    // direcional: base escura com contorno claro, setas claras com borda escura
+    ctx.fillStyle = '#141018'; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      ctx.beginPath(); ctx.moveTo(cx + dx * 26, cy + dy * 26); ctx.lineTo(cx + dx * 16 + dy * 6, cy + dy * 16 + dx * 6); ctx.lineTo(cx + dx * 16 - dy * 6, cy + dy * 16 - dx * 6); ctx.closePath();
+      ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#241a30'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    if (pad.active) { const d = Math.min(18, Math.hypot(pad.dx, pad.dy)), a = Math.atan2(pad.dy, pad.dx); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 10, 0, TAU); ctx.fill(); ctx.strokeStyle = '#241a30'; ctx.stroke(); }
     const aDown = Input.held('a'), bDown = Input.held('b');
-    ctx.fillStyle = '#e85a5a'; ctx.beginPath(); ctx.arc(TC.aBtn.x, TC.aBtn.y + (aDown ? 2 : 0), TC.aBtn.r - (aDown ? 1 : 0), 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#5a9ae8'; ctx.beginPath(); ctx.arc(TC.bBtn.x, TC.bBtn.y + (bDown ? 2 : 0), TC.bBtn.r - (bDown ? 1 : 0), 0, Math.PI * 2); ctx.fill();
+    const ctxA = touchContext(), pul = ctxA !== 'atacar' ? Math.sin(Engine.frame / 8) * 1.2 : 0;
+    const disc = (b, col, down, extra) => {
+      const r = b.r - (down ? 1 : 0) + (extra || 0), y = b.y + (down ? 2 : 0);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.x, y, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#241a30'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    };
+    disc(TC.aBtn, '#d83a3a', aDown, pul); disc(TC.bBtn, '#3a78d8', bDown);
     ctx.globalAlpha = 0.9;
-    Font.drawCentered(ctx, 'A', TC.aBtn.x, TC.aBtn.y - 5 + (aDown ? 2 : 0), '#fff'); Font.drawCentered(ctx, 'B', TC.bBtn.x, TC.bBtn.y - 5 + (bDown ? 2 : 0), '#fff');
-    ctx.globalAlpha = 1;
+    drawAIcon(ctx, ctxA, TC.aBtn.x, TC.aBtn.y + (aDown ? 2 : 0));
+    ctx.globalAlpha = 0.95;
+    Font.drawCentered(ctx, 'B', TC.bBtn.x, TC.bBtn.y - 5 + (bDown ? 2 : 0), '#fff', '#241a30');
+    Font.draw(ctx, 'A', TC.aBtn.x + TC.aBtn.r - 6, TC.aBtn.y - TC.aBtn.r - 3, '#fff', '#241a30');
+    ctx.restore();
   }
   function worldTouchRole(p) {
     if (p.x >= W - 36 && p.y <= 26) return 'menu';
@@ -717,7 +761,7 @@
   function short(t, n) { return t.length > n ? t.slice(0, n - 1) + '.' : t; }
 
   window.UI = {
-    icon, itemIcon, equipIcon, dialog, choice, gotItem, gotEquip, levelUp, toast, drawToasts, drawTouch, worldTouchRole, fmt, TEXT, TEXT_SH, TC,
+    icon, itemIcon, equipIcon, dialog, choice, gotItem, gotEquip, levelUp, toast, drawToasts, drawTouch, touchContext, worldTouchRole, fmt, TEXT, TEXT_SH, TC,
     panel, button, iconButton, rr, shade, ramp, ease, clamp01, pressK, portraitBg, raysCanvas, glowCanvas, drawRays, makeSparks, burst, stepSparks, twinkle,
     checkMedals, medalIcon, medalProgress, short,
   };
