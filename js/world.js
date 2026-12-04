@@ -101,7 +101,7 @@
   const bakeCache = {};
   function colorLoss() { const P = Game.p; if (!P || P.flags.final_feliz) return 0; const n = ['pedra1', 'pedra2', 'pedra3', 'pedra4', 'pedra5', 'pedra6', 'pedra7', 'pedra8'].filter(f => P.flags[f]).length; return Math.max(0, 0.26 - n * 0.033); }
   function desat(c, k) { if (k <= 0.01) return; const x = c.getContext('2d'); x.save(); x.globalCompositeOperation = 'saturation'; x.globalAlpha = k; x.fillStyle = '#808080'; x.fillRect(0, 0, c.width, c.height); x.restore(); }
-  function getBaked(scr) { const k = colorLoss(); const key = scr.id + ':' + k.toFixed(3); if (!bakeCache[key]) { const plan = planScreen(scr); const b = Tiles.bake(Object.assign({}, scr, { map: plan.bakeMap })); desat(b.base, k); desat(b.over, k); bakeCache[key] = b; } return bakeCache[key]; }
+  function getBaked(scr) { const k = colorLoss(); const key = scr.id + ':' + k.toFixed(3); if (!bakeCache[key]) { const plan = planScreen(scr); const b = Tiles.bake(Object.assign({}, scr, { map: plan.bakeMap, _busy: plan.objs.concat(plan.hidden ? [plan.hidden] : []) })); desat(b.base, k); desat(b.over, k); bakeCache[key] = b; } return bakeCache[key]; }
 
   // ---------- Objetos interativos (arbustos, potes, brilhos escondidos) ----------
   // Plano estático por tela, só a partir do mapa: quais '%' viram arbusto/pote vivo, quais 'o' viram pote

@@ -463,6 +463,294 @@
     draw(base); draw(over);
   }
 
+  // ---- Kit de masmorra ----
+  // Enfeites automáticos para masmorras e cavernas (teias, ossinhos, cristais, tochas, poças, rachaduras, musgo,
+  // runas, variação de piso e sombras de profundidade). Tudo determinístico (hash da posição) e assado no bake;
+  // só as chamas das tochas são desenhadas por quadro (drawLive). O plano é calculado uma vez por tela, a partir
+  // do primeiro bake (com as letras das entidades ainda no mapa), e reaproveitado nos rebakes.
+  const DUNGEON_RE = /^(masmorra_|grutas|caverna)/;
+  const MOSS_GREEN = ['#2f6a3a', '#4f9a48', '#86c45a'];
+  const KIT = {
+    default: { moss: MOSS_GREEN, puddle: 2, web: 3, bones: 2, crys: 2, rune: 0.5, torch: 3, crack: 0.06 },
+    masmorra_vale: { moss: MOSS_GREEN, puddle: 2, web: 3, bones: 2, crys: 1, rune: 0.5, torch: 3, crack: 0.06 },
+    masmorra_floresta: { moss: ['#2a6a3a', '#4a9a50', '#9ad060'], puddle: 2, web: 3, bones: 1, crys: 1, rune: 0.5, torch: 3, crack: 0.05 },
+    masmorra_pantano: { moss: ['#3a5a2a', '#5a8a3a', '#a0c860'], puddle: 3, web: 3, bones: 2, crys: 1, rune: 0.45, torch: 2, crack: 0.05 },
+    masmorra_costa: { moss: ['#2a7a72', '#3ab0a0', '#8aeed0'], puddle: 3, web: 2, bones: 2, crys: 2, rune: 0.5, torch: 3, crack: 0.06 },
+    masmorra_deserto: { moss: null, puddle: 0, web: 3, bones: 3, crys: 1, rune: 0.6, torch: 3, crack: 0.09 },
+    masmorra_vulcao: { moss: null, puddle: 0, web: 1, bones: 1, crys: 1, rune: 0.5, torch: 2, crack: 0.1, glow: true },
+    grutas: { moss: ['#3a5a8a', '#4a8ac0', '#9af0ff'], puddle: 2, web: 3, bones: 1, crys: 3, rune: 0.55, torch: 2, crack: 0.06 },
+    caverna: { moss: ['#3a5a8a', '#4a8ac0', '#9af0ff'], puddle: 2, web: 3, bones: 1, crys: 3, rune: 0.55, torch: 2, crack: 0.06 },
+  };
+  const TONE_FLOOR = new Set('.,:CSFBbILKRMZ*_$^u'.split(''));
+  const kitPlans = {};
+  let toneScratch = null, toneImg = null;
+  const rgba = (c, a) => { const v = Gfx.rgb(c); return `rgba(${v[0]},${v[1]},${v[2]},${a})`; };
+  function line(ctx, c, x0, y0, x1, y1) {
+    const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx - dy;
+    for (let n = 0; n < 40; n++) { px(ctx, c, x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = e * 2; if (e2 > -dy) { e -= dy; x0 += sx; } if (e2 < dx) { e += dx; y0 += sy; } }
+  }
+  // o detalhe miúdo de drawDetail cairia nesta casa? (para não encavalar)
+  function detHit(tx, ty, seed, det) { return !!det && hsh(tx * 3 + 1, ty * 5 + 2, seed + 31) <= 0.1; }
+
+  function buildKit(screen, seed) {
+    const map = screen.map, cfg = KIT[screen.biome] || KIT.default, N = COLS * ROWS;
+    const ch = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS) ? '#' : map[y][x];
+    const own = new Uint8Array(N), near = new Uint8Array(N), taken = new Uint8Array(N);
+    const ring = (arr, x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < COLS && b < ROWS) arr[b * COLS + a] = 1; } };
+    const det = DET_BY_NAME[screen.biome];
+    // tiles com função ou ocupados
+    for (const k in (screen.at || {})) { const [a, b] = k.split(',').map(Number); ring(own, a, b, 0); ring(near, a, b, 1); }
+    (screen.warps || []).forEach(w => { ring(own, w.x, w.y, 1); ring(near, w.x, w.y, 2); });
+    (screen.npcs || []).forEach(n => { ring(own, n.x, n.y, 0); ring(near, n.x, n.y, 1); });
+    (screen.enemies || []).forEach(e => { ring(own, e.x, e.y, 0); ring(near, e.x, e.y, 1); });
+    (screen.deco || []).forEach(d => { ring(own, d.x, d.y, 0); ring(near, d.x, d.y, 1); });
+    (screen.triggers || []).forEach(t => { for (let yy = t.y - 1; yy <= t.y + (t.h || 1); yy++) for (let xx = t.x - 1; xx <= t.x + (t.w || 1); xx++) { if (xx >= 0 && yy >= 0 && xx < COLS && yy < ROWS) { near[yy * COLS + xx] = 1; if (xx >= t.x && yy >= t.y && xx < t.x + (t.w || 1) && yy < t.y + (t.h || 1)) own[yy * COLS + xx] = 1; } } });
+    (screen._busy || []).forEach(o => { ring(own, o.x, o.y, 0); ring(near, o.x, o.y, 1); });
+    let hasR = false, hasPuz = false;
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const c = ch(x, y);
+      if (c !== '.') own[y * COLS + x] = 1;
+      if (!'#.,:~'.includes(c)) ring(near, x, y, 1);
+      if (c === 'R') hasR = true; if ('*MZ'.includes(c)) hasPuz = true;
+      // saídas nas bordas do mapa
+      if ((x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1) && !SOLID.has(c) && c !== '#') { ring(own, x, y, 1); ring(near, x, y, 2); }
+    }
+    const idx = []; for (let i = 0; i < N; i++) idx.push(i);
+    const order = idx.map(i => [hsh(i % COLS, (i / COLS) | 0, seed + 300), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[1]);
+    const items = [];
+    const tx = i => i % COLS, ty = i => (i / COLS) | 0;
+    const freeSmall = i => !own[i] && !taken[i];
+    const freeBig = i => !own[i] && !near[i] && !taken[i] && !detHit(tx(i), ty(i), seed, det) && tx(i) > 1 && ty(i) > 1 && tx(i) < COLS - 2 && ty(i) < ROWS - 2;
+    const take = (i, r = 1) => ring(taken, tx(i), ty(i), r);
+    const put = (k, i, extra) => { items.push(Object.assign({ k, tx: tx(i), ty: ty(i), v: hsh(tx(i), ty(i), seed + 17) }, extra)); };
+    const wallN = i => ch(tx(i), ty(i) - 1) === '#', wallW = i => ch(tx(i) - 1, ty(i)) === '#', wallE = i => ch(tx(i) + 1, ty(i)) === '#';
+    // tochas na parede (só onde há parede frontal, longe de portas, sem puzzle de tocha e fora de salas escuras)
+    const torches = [];
+    if (!screen.dark && !hasR) for (const i of order) {
+      if (torches.length >= cfg.torch) break;
+      const x = tx(i), y = ty(i); if (y < 1 || y > ROWS - 3 || x < 2 || x > COLS - 3) continue;
+      if (ch(x, y) !== '#' || ch(x, y - 1) !== '#' || ch(x - 1, y) !== '#' || ch(x + 1, y) !== '#' || ch(x, y + 1) !== '.') continue;
+      let ok = true;
+      for (let dy = 0; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 2; dx++) { const j = (y + dy) * COLS + x + dx; if (j < 0 || j >= N) continue; if (dy > 0 && own[j] && ch(x + dx, y + dy) !== '.') ok = false; if (dy > 0 && Math.abs(dx) <= 1 && near[j]) ok = false; if ('^DK'.includes(ch(x + dx, y + dy))) ok = false; }
+      if (!ok || torches.some(t => Math.hypot(t.x - x, t.y - y) < 6)) continue;
+      torches.push({ x, y }); put('torch', i, { ph: hsh(x, y, seed + 5) * 6.28 });
+    }
+    // teias nos cantos (dois muros se encontrando)
+    let webs = 0;
+    for (const i of order) {
+      if (webs >= cfg.web) break;
+      if (!freeSmall(i) || !wallN(i) || (!wallW(i) && !wallE(i)) || hsh(tx(i), ty(i), seed + 12) > 0.85) continue;
+      put('web', i, { side: wallW(i) ? -1 : 1 }); take(i, 2); webs++;
+    }
+    // runa no chão: no máximo uma, em espaço aberto
+    if (hsh(seed, 3, 91) < cfg.rune) for (const i of order) {
+      if (!freeBig(i)) continue; let open = true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (ch(tx(i) + dx, ty(i) + dy) !== '.') open = false;
+      if (!open) continue; put('rune', i, { col: (hsh(tx(i), ty(i), seed + 8) * 3) | 0 }); take(i, 2); break;
+    }
+    // cristais junto à parede
+    let n = hasPuz ? 0 : cfg.crys;
+    for (const i of order) { if (n <= 0) break; if (!freeBig(i) || !(wallN(i) || wallW(i) || wallE(i)) || hsh(tx(i), ty(i), seed + 13) > 0.5) continue; put('crys', i); take(i, 2); n--; }
+    // ossinhos
+    n = cfg.bones;
+    for (const i of order) { if (n <= 0) break; if (!freeBig(i) || hsh(tx(i), ty(i), seed + 14) > 0.4) continue; put('bone', i); take(i, 2); n--; }
+    // poças
+    n = cfg.puddle;
+    for (const i of order) { if (n <= 0) break; if (!freeBig(i) || hsh(tx(i), ty(i), seed + 15) > 0.4) continue; put('puddle', i); take(i, 2); n--; }
+    // musgo no pé das paredes frontais e em manchas no chão
+    if (cfg.moss) {
+      let m = 0;
+      for (const i of order) {
+        if (m >= 4) break; const x = tx(i), y = ty(i);
+        if (ch(x, y) === '#' && ch(x, y + 1) === '.' && ch(x, y - 1) === '#' && !'^DK'.includes(ch(x - 1, y)) && !'^DK'.includes(ch(x + 1, y)) && !own[(y + 1) * COLS + x] && hsh(x, y, seed + 16) < 0.5) { put('mossw', i); m++; }
+      }
+      m = 0;
+      for (const i of order) { if (m >= 3) break; if (!freeBig(i) || !wallN(i) || hsh(tx(i), ty(i), seed + 18) > 0.5) continue; put('mossf', i); take(i, 1); m++; }
+    }
+    // rachaduras (pequenas, só no próprio chão livre)
+    for (const i of order) { if (!freeSmall(i) || hsh(tx(i), ty(i), seed + 19) > cfg.crack) continue; put('crack', i); take(i, 1); }
+    return { items, map: map.slice(), cfg };
+  }
+
+  function toneTile(ctx, B, x, y, tx, ty, seed) {
+    if (!toneScratch) { toneScratch = Gfx.makeCanvas(TS, TS); toneImg = toneScratch.getContext('2d').createImageData(TS, TS); }
+    const d = toneImg.data, hi = Gfx.rgb(B.g[3]);
+    for (let py = 0; py < TS; py++) for (let pxx = 0; pxx < TS; pxx++) {
+      const wx = tx * TS + pxx, wy = ty * TS + py;
+      const n = vnoise(wx, wy, 56, seed + 90) * 0.68 + vnoise(wx, wy, 13, seed + 91) * 0.32 + BAY4[(py & 3) * 4 + (pxx & 3)];
+      const o = (py * TS + pxx) * 4;
+      if (n < 0.34) { d[o] = 18; d[o + 1] = 10; d[o + 2] = 40; d[o + 3] = n < 0.26 ? 34 : 20; }
+      else if (n > 0.68) { d[o] = hi[0]; d[o + 1] = hi[1]; d[o + 2] = hi[2]; d[o + 3] = n > 0.76 ? 38 : 24; }
+      else d[o + 3] = 0;
+    }
+    toneScratch.getContext('2d').putImageData(toneImg, 0, 0);
+    ctx.drawImage(toneScratch, x, y);
+    // lajotas: emenda rara, discreta
+    const v = hsh(tx, ty, seed + 95);
+    if (v < 0.2) {
+      const sy = 4 + ((v * 200) | 0) % 8, sx = ((v * 900) | 0) % 5, len = 7 + ((v * 70) | 0) % 5;
+      px(ctx, 'rgba(18,10,40,0.2)', x + sx, y + sy, len, 1); px(ctx, 'rgba(255,255,255,0.08)', x + sx, y + sy + 1, len, 1);
+      if (v < 0.09) { px(ctx, 'rgba(18,10,40,0.2)', x + sx + len - 1, y + sy, 1, 4); px(ctx, 'rgba(255,255,255,0.08)', x + sx + len, y + sy, 1, 4); }
+    }
+  }
+  function shadeTile(ctx, x, y, up, lf, rt, ul, ur) {
+    const S = 'rgba(20,10,50,';
+    if (up) { px(ctx, S + '0.32)', x, y, TS, 1); px(ctx, S + '0.22)', x, y + 1, TS, 1); px(ctx, S + '0.14)', x, y + 2, TS, 1); px(ctx, S + '0.07)', x, y + 3, TS, 1); }
+    if (lf) { px(ctx, S + '0.22)', x, y, 1, TS); px(ctx, S + '0.12)', x + 1, y, 1, TS); px(ctx, S + '0.06)', x + 2, y, 1, TS); }
+    if (rt) { px(ctx, S + '0.16)', x + TS - 1, y, 1, TS); px(ctx, S + '0.08)', x + TS - 2, y, 1, TS); }
+    if (up && lf) px(ctx, S + '0.2)', x, y, 3, 3);
+    if (up && rt) px(ctx, S + '0.16)', x + TS - 3, y, 3, 3);
+    if (!up && !lf && ul) px(ctx, S + '0.14)', x, y, 3, 3);
+    if (!up && !rt && ur) px(ctx, S + '0.1)', x + TS - 3, y, 3, 3);
+  }
+
+  function drawWeb(ctx, x, y, side, glints) {
+    const sx = side < 0 ? 1 : -1, cx = side < 0 ? x : x + TS - 1, R = 9, A = [0, 0.42, 0.78, 1.14, 1.5708];
+    const P = (a, r) => [Math.round(Math.cos(a) * r) * sx, Math.round(Math.sin(a) * r)];
+    const rc = 'rgba(244,240,255,0.78)', ac = 'rgba(244,240,255,0.5)';
+    for (const r of [3, 5, 7]) for (let k = 0; k < A.length - 1; k++) { const p = P(A[k], r), q = P(A[k + 1], r * (k % 2 ? 0.92 : 0.97)); line(ctx, ac, cx + p[0], y + p[1], cx + q[0], y + q[1]); }
+    for (const a of A) { const p = P(a, R); line(ctx, rc, cx, y, cx + p[0], y + p[1]); }
+    if (glints) glints.push({ x: cx + sx * 4, y: y + 4, c: '#ffffff', ph: 1 + side });
+  }
+  function drawBone(ctx, x, y, v) {
+    const sh = 'rgba(30,20,60,0.28)', o = '#f6eedc', s = '#cbbd9a', h = '#ffffff';
+    const ox = x + 3 + ((v * 90) | 0) % 4, oy = y + 4 + ((v * 70) | 0) % 5, kind = ((v * 1000) | 0) % 3;
+    const horiz = (X, Y, w) => { // osso deitado: duas bolinhas em cada ponta
+      px(ctx, sh, X + 1, Y + 5, w, 1);
+      px(ctx, o, X, Y, 2, 2); px(ctx, o, X, Y + 3, 2, 2); px(ctx, o, X + w - 1, Y, 2, 2); px(ctx, o, X + w - 1, Y + 3, 2, 2);
+      px(ctx, o, X + 1, Y + 1, w, 3); px(ctx, s, X + 1, Y + 3, w, 1); px(ctx, s, X, Y + 4, 2, 1); px(ctx, s, X + w - 1, Y + 4, 2, 1); px(ctx, h, X + 2, Y + 1, w - 2, 1);
+    };
+    const vert = (X, Y, hh) => { // osso em pé
+      px(ctx, sh, X, Y + hh + 1, 5, 1);
+      px(ctx, o, X, Y, 2, 2); px(ctx, o, X + 3, Y, 2, 2); px(ctx, o, X, Y + hh - 1, 2, 2); px(ctx, o, X + 3, Y + hh - 1, 2, 2);
+      px(ctx, o, X + 1, Y + 1, 3, hh); px(ctx, s, X + 3, Y + 1, 1, hh); px(ctx, s, X + 4, Y + 1, 1, 1); px(ctx, s, X + 4, Y + hh - 1, 1, 2); px(ctx, h, X + 1, Y + 2, 1, hh - 3);
+    };
+    if (kind === 0) horiz(ox, oy + 2, 7);
+    else if (kind === 1) vert(ox + 1, oy, 7);
+    else { horiz(ox - 1, oy, 6); horiz(ox + 2, oy + 5, 5); }
+  }
+  function drawCrystals(ctx, B, x, y, v, glints) {
+    const pick = c => B.acc[c % 3], by = y + 12 + ((v * 30) | 0) % 2, bx = x + 4 + ((v * 50) | 0) % 4, c0 = pick(((v * 100) | 0) % 3);
+    px(ctx, 'rgba(30,20,60,0.3)', bx - 1, by, 11, 2); px(ctx, rgba(c0, 0.22), bx - 2, by - 1, 13, 3);
+    const shard = (cx, base, h, c) => {
+      const dk = mixc(c, '#201840', 0.45), lt = mixc(c, '#ffffff', 0.55);
+      px(ctx, c, cx, base - h + 1, 1, 1);
+      for (let r = 1; r < h; r++) { px(ctx, dk, cx - 1, base - h + 1 + r, 1, 1); px(ctx, c, cx, base - h + 1 + r, 1, 1); px(ctx, c, cx + 1, base - h + 1 + r, 1, 1); }
+      px(ctx, dk, cx - 1, base, 3, 1); px(ctx, lt, cx, base - h + 2, 1, Math.max(1, h - 4));
+      if (glints) glints.push({ x: cx, y: base - h, c: '#ffffff', ph: cx * 0.7 + v * 20 });
+    };
+    shard(bx + 5, by, 6, pick(((v * 100) | 0) + 1)); shard(bx + 2, by, 4, c0); shard(bx + 8, by, 3, pick(((v * 100) | 0) + 2));
+  }
+  function drawPuddle(ctx, B, x, y, v, glints) {
+    const w = B.water, cx = x + 8 + ((v * 40) | 0) % 3 - 1, cy = y + 9 + ((v * 60) | 0) % 3 - 1, W = 4 + ((v * 90) | 0) % 2;
+    const rows = [[-2, W - 2], [-1, W], [0, W + 1], [1, W], [2, W - 2]];
+    const rim = mixc(w[0], B.g[0], 0.4);
+    for (const r of rows) px(ctx, rim, cx - r[1] - 1, cy + r[0], r[1] * 2 + 2, 1);
+    px(ctx, rim, cx - rows[0][1], cy - 3, rows[0][1] * 2, 1); px(ctx, rim, cx - rows[4][1], cy + 3, rows[4][1] * 2, 1);
+    for (const r of rows) px(ctx, mixc(w[1], B.g[1], 0.15), cx - r[1], cy + r[0], r[1] * 2, 1);
+    px(ctx, w[2], cx - W + 1, cy - 1, W, 1); px(ctx, w[3], cx - W + 2, cy - 1, 2, 1); px(ctx, w[2], cx + 1, cy + 1, 2, 1);
+    if (glints) glints.push({ x: cx - W + 2, y: cy - 1, c: '#ffffff', ph: v * 40 });
+  }
+  function drawRune(ctx, B, x, y, v, col, glints) {
+    const c = B.acc[col], cx = x + 8, cy = y + 8, pat = ((v * 1000) | 0) % 3;
+    const ring = (dy, color) => { for (let a = 0; a < 28; a++) { const t = a / 28 * 6.2832; px(ctx, color, Math.round(cx + Math.cos(t) * 6), Math.round(cy + dy + Math.sin(t) * 5.2)); } };
+    ctx.fillStyle = rgba(c, 0.1); for (let dy = -4; dy <= 4; dy++) { const w = Math.round(Math.sqrt(36 - dy * dy * 1.3)); ctx.fillRect(cx - w, cy + dy, w * 2, 1); }
+    ring(1, 'rgba(18,10,40,0.35)'); ring(0, rgba(c, 0.7));
+    const g = rgba(mixc(c, '#ffffff', 0.35), 0.85), sh = 'rgba(18,10,40,0.3)';
+    const gl = (a, b, w, h) => { px(ctx, sh, cx + a, cy + b + 1, w, h); px(ctx, g, cx + a, cy + b, w, h); };
+    if (pat === 0) { gl(-1, -3, 2, 6); gl(-3, -1, 6, 2); }
+    else if (pat === 1) { gl(-1, -3, 2, 1); gl(-2, -2, 1, 1); gl(1, -2, 1, 1); gl(-3, -1, 1, 2); gl(2, -1, 1, 2); gl(-3, 1, 6, 1); }
+    else { gl(-3, -3, 1, 2); gl(2, -3, 1, 2); gl(-2, -1, 1, 1); gl(1, -1, 1, 1); gl(-1, 0, 2, 3); }
+    if (glints) { glints.push({ x: cx, y: cy - 6, c: '#ffffff', ph: v * 30 }); glints.push({ x: cx + 6, y: cy, c: '#ffffff', ph: v * 30 + 2 }); glints.push({ x: cx - 6, y: cy, c: '#ffffff', ph: v * 30 + 4 }); }
+  }
+  function drawCrack(ctx, cfg, x, y, v, seed, tx, ty) {
+    const pts = []; let cx = 2 + ((v * 977) | 0) % 6, cy = 3 + ((v * 313) | 0) % 8, dir = v < 0.5 ? 1 : -1;
+    if (dir < 0) cx = 13 - ((v * 977) | 0) % 6;
+    const len = 6 + ((v * 55) | 0) % 5;
+    for (let k = 0; k < len; k++) {
+      pts.push([cx, cy]); const r = hsh(tx * 11 + k, ty * 7, seed + 21);
+      cx += dir * (r < 0.7 ? 1 : 0); cy += r < 0.3 ? -1 : r < 0.6 ? 1 : 0; if (r > 0.9) cx += dir;
+      cx = Math.max(1, Math.min(14, cx)); cy = Math.max(2, Math.min(13, cy));
+      if (k === 3) { const b = hsh(tx, ty, seed + 22); const bx = cx, by = cy; pts.push([bx, by + 1], [bx, by + 2], [bx + dir, by + 3 > 13 ? 13 : by + 3]); }
+    }
+    if (cfg.glow) {
+      for (const p of pts) px(ctx, 'rgba(26,10,14,0.55)', x + p[0], y + p[1] + 1);
+      pts.forEach((p, i) => px(ctx, i % 3 === 0 ? '#ffd060' : '#ff8a2a', x + p[0], y + p[1]));
+    } else {
+      for (const p of pts) px(ctx, 'rgba(15,8,35,0.5)', x + p[0], y + p[1]);
+      for (const p of pts) px(ctx, 'rgba(255,255,255,0.1)', x + p[0], y + p[1] + 1);
+    }
+  }
+  function drawMossWall(ctx, cols, x, y, v) {
+    const cnt = 1 + (v < 0.5 ? 1 : 0);
+    for (let i = 0; i < cnt; i++) {
+      const a = hsh(x, y + i, 33), w = 4 + ((a * 50) | 0) % 5, ox = x + 1 + ((a * 700) | 0) % (TS - w - 1), top = y + 10;
+      px(ctx, cols[0], ox, top + 2, w, 2); px(ctx, cols[1], ox + 1, top + 1, w - 2, 2); px(ctx, cols[2], ox + 1, top + 1, Math.max(1, w - 4), 1);
+      px(ctx, cols[0], ox, top + 1, 1, 1);
+      px(ctx, cols[1], ox + 1, top - 1, 1, 2); px(ctx, cols[0], ox + w - 2, top, 1, 3);
+      if (a > 0.55) px(ctx, '#ffe6f0', ox + 2, top, 1, 1);
+    }
+  }
+  function drawMossFloor(ctx, cols, x, y, v) {
+    const bl = [[3, 2, 6], [8, 3, 5], [5, 5, 4]];
+    bl.forEach((b, i) => { const a = hsh(x + i, y, 35), ox = x + b[0] + ((a * 5) | 0) - 2, oy = y + b[1] + ((a * 9) | 0) % 2, w = b[2];
+      px(ctx, cols[0], ox, oy + 1, w, 2); px(ctx, cols[1], ox + 1, oy, w - 2, 2); px(ctx, cols[2], ox + 1, oy, Math.max(1, w - 3), 1); });
+    if (v > 0.4) px(ctx, '#ffe6f0', x + 5 + ((v * 90) | 0) % 5, y + 5, 1, 1);
+  }
+  function drawSconce(ctx, x, y) {
+    // halo quente fixo na parede e no chão logo abaixo (a luz viva vem de drawLive)
+    ctx.fillStyle = 'rgba(255,160,60,0.07)'; for (const r of [18, 12]) { ctx.beginPath(); ctx.arc(x + 8, y + 8, r, 0, 6.2832); ctx.fill(); }
+    px(ctx, 'rgba(18,10,40,0.35)', x + 5, y + 12, 6, 2);
+    px(ctx, '#2a2038', x + 7, y + 10, 2, 4); px(ctx, '#5a4a68', x + 7, y + 10, 1, 4);
+    px(ctx, '#241a30', x + 5, y + 8, 6, 3); px(ctx, '#7a6a88', x + 5, y + 8, 6, 1); px(ctx, '#3a3048', x + 6, y + 9, 4, 1);
+    px(ctx, '#d89a3a', x + 6, y + 8, 4, 1);
+  }
+  function drawTorchLive(ctx, x, y, t, ph) {
+    const f = ((t * 8 + ph) | 0) % 4, h = [5, 6, 5, 4][f], sw = [0, 0, 1, -1][f], by = y + 8;
+    ctx.fillStyle = '#e84a1a'; ctx.fillRect(x + 6, by - h + 2, 4, h - 2); ctx.fillRect(x + 7 + sw, by - h, 2, 2);
+    ctx.fillStyle = '#ff9a2a'; ctx.fillRect(x + 7, by - h + 3, 2, h - 3);
+    ctx.fillStyle = '#ffe060'; ctx.fillRect(x + 7, by - 3, 2, 3);
+  }
+  function drawTorchGlow(ctx, x, y, t, ph) {
+    const fl = 0.82 + 0.12 * Math.sin(t * 9 + ph) + 0.06 * Math.sin(t * 23 + ph * 2);
+    ctx.fillStyle = '#ffa03c';
+    ctx.globalAlpha = 0.05 * fl; ctx.beginPath(); ctx.arc(x + 8, y + 10, 34, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = 0.06 * fl; ctx.beginPath(); ctx.arc(x + 8, y + 10, 23, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = 0.09 * fl; ctx.beginPath(); ctx.arc(x + 8, y + 8, 13, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function dungeonKit(ctx, B, screen, seed, live, glints) {
+    const id = screen.id; let plan = id && kitPlans[id];
+    if (!plan) { plan = buildKit(screen, seed); if (id && screen._busy) kitPlans[id] = plan; }
+    const pm = plan.map, cfg = plan.cfg;
+    const pc = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS) ? '#' : pm[y][x];
+    // 1) variação de piso e sombras de profundidade
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+      const c = pc(tx, ty); if (!TONE_FLOOR.has(c)) continue;
+      const x = tx * TS, y = ty * TS;
+      toneTile(ctx, B, x, y, tx, ty, seed);
+      const up = pc(tx, ty - 1) === '#', lf = pc(tx - 1, ty) === '#', rt = pc(tx + 1, ty) === '#';
+      shadeTile(ctx, x, y, up, lf, rt, pc(tx - 1, ty - 1) === '#', pc(tx + 1, ty - 1) === '#');
+    }
+    // 2) enfeites
+    const mc = cfg.moss;
+    for (const it of plan.items) {
+      const x = it.tx * TS, y = it.ty * TS;
+      switch (it.k) {
+        case 'torch': drawSconce(ctx, x, y); live.push({ k: 'torch', tx: it.tx, ty: it.ty, ph: it.ph }); break;
+        case 'web': drawWeb(ctx, x, y, it.side, glints); break;
+        case 'rune': drawRune(ctx, B, x, y, it.v, it.col, glints); break;
+        case 'crys': drawCrystals(ctx, B, x, y, it.v, glints); break;
+        case 'bone': drawBone(ctx, x, y, it.v); break;
+        case 'puddle': drawPuddle(ctx, B, x, y, it.v, glints); break;
+        case 'mossw': drawMossWall(ctx, mc, x, y, it.v); break;
+        case 'mossf': drawMossFloor(ctx, mc, x, y, it.v); break;
+        case 'crack': drawCrack(ctx, cfg, x, y, it.v, seed, it.tx, it.ty); break;
+      }
+    }
+  }
+
   // ---- Bake de uma tela ----
   function bake(screen) {
     const B = BIOMES[screen.biome] || BIOMES.vale;
@@ -539,6 +827,7 @@
         px(ctx, '#3a2010', X + 3, Y, 10, 14); px(ctx, '#7a4a28', X + 4, Y + 1, 8, 13); px(ctx, '#9a6234', X + 5, Y + 2, 2, 11); px(ctx, '#ffd84a', X + 10, Y + 7, 1, 2);
       }
     }
+    if (DUNGEON_RE.test(screen.biome || '')) dungeonKit(ctx, B, screen, seed, live, glints);
     curDet = null; curGlints = null;
     return { base, over, live, B, chimneys, trees, glints };
   }
@@ -569,14 +858,17 @@
   function drawLive(ctx, baked, screen, t, ox = 0, oy = 0) {
     const B = baked.B, map = screen.map;
     const at = (x, y) => (y < 0 || y >= ROWS || x < 0 || x >= COLS) ? map[Math.max(0, Math.min(ROWS - 1, y))][Math.max(0, Math.min(COLS - 1, x))] : map[y][x];
+    let clipped = false;
     for (const L of baked.live) {
       const x = L.tx * TS + ox, y = L.ty * TS + oy;
       const nb = (dx, dy) => at(L.tx + dx, L.ty + dy);
       if (L.k === 'water') drawWater(ctx, B, x, y, L.tx, L.ty, nb, t);
       else if (L.k === 'flower') { ctx.drawImage(baked.base, L.tx * TS, L.ty * TS, TS, TS, x, y, TS, TS); drawFlowers(ctx, B, x, y, L.tx, L.ty, t); }
       else if (L.k === 'grass') { ctx.drawImage(baked.base, L.tx * TS, L.ty * TS, TS, TS, x, y, TS, TS); drawTallGrass(ctx, B, x, y, L.tx, L.ty, t); }
+      else if (L.k === 'torch') { if (!clipped) { clipped = true; ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, COLS * TS, ROWS * TS); ctx.clip(); } drawTorchGlow(ctx, x, y, t, L.ph); drawTorchLive(ctx, x, y, t, L.ph); }
       else if (L.k === 'void') { px(ctx, B.sky[1], x, y, TS, TS); const a = hsh(L.tx, L.ty, 5); px(ctx, '#ffffff', x + ((a * 13 + t * 3) % 16 | 0), y + ((a * 97) | 0) % 14, 3, 1); }
     }
+    if (clipped) ctx.restore();
   }
   // grama alta por cima dos pés da personagem
   function drawGrassOver(ctx, screen, baked, t, ox = 0, oy = 0) {
